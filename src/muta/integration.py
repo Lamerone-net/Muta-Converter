@@ -13,6 +13,7 @@ from .engines import ConversionError, find_engine, image_supported
 from .settings import Settings
 from .resources import icon_path
 from .runtime import is_portable
+from .engine_discovery import office_supported
 
 PREFIX = r"Software\Classes\SystemFileAssociations"
 OWN_KEY = "MutaConverter"
@@ -50,6 +51,8 @@ def menu_entries(settings: Settings) -> dict[str, list[tuple[str, str, str]]]:
                 if family.engine == "pillow" and not image_supported(extension, preset.target):
                     continue
                 if family.name == "markdown" and preset.target != "html" and not engine:
+                    continue
+                if family.engine == 'libreoffice' and preset.target != 'html' and not office_supported(engine, extension, preset.target):
                     continue
                 # Quote %1 explicitly, even though list2cmdline would not need to.
                 command = subprocess.list2cmdline([*base, "convert", "--preset", preset.id, "--notify", "--"])

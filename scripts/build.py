@@ -21,7 +21,8 @@ def main():
         engines = stage()
     subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', str(ROOT / 'Muta.spec')], cwd=ROOT, check=True)
     if engines:
-        shutil.copytree(engines, ROOT / 'dist/Muta/engines', dirs_exist_ok=True)
+        shutil.copytree(engines, ROOT / 'dist/Muta/engines', dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns('.~lock.*'))
     if args.installer:
         if sys.platform != 'win32':
             parser.error('L’installer Inno Setup si costruisce su Windows.')
@@ -36,6 +37,8 @@ def main():
         if not compiler:
             parser.error('App creata in dist/Muta. Installa Inno Setup 6 o passa --iscc per generare il setup.')
         version = re.search(r'__version__ = "([^"]+)"', (ROOT / 'src/muta/__init__.py').read_text()).group(1)
+        from engine_packages import build_packages
+        build_packages(engines, ROOT / 'dist/installer', version)
         subprocess.run([compiler, f'/DAppVersion={version}', str(ROOT / 'installer/windows.iss')], cwd=ROOT, check=True)
 
 

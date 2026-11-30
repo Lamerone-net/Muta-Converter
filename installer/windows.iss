@@ -1,6 +1,7 @@
 #ifndef AppVersion
   #error Pass /DAppVersion=x.y.z (or use scripts/build.py --installer)
 #endif
+#include "..\build\engine-packages.iss"
 
 [Setup]
 AppId={{B63BB232-9707-4C14-97CE-1821F755B725}
@@ -24,6 +25,7 @@ OutputDir=..\dist\installer
 OutputBaseFilename=Muta-{#AppVersion}-Setup
 Compression=lzma2/fast
 SolidCompression=yes
+ArchiveExtraction=full
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -93,12 +95,16 @@ spanish.PortableHint=Elige una carpeta vacía para Muta. El modo portable no añ
 spanish.ModeConflict=Esta carpeta contiene otro tipo de instalación. Elige otra carpeta.
 spanish.ElevationError=La instalación en este equipo requiere permiso de administrador.
 spanish.EjectHint=Cierra Muta antes de quitar el dispositivo de forma segura en Windows. Otras aplicaciones también pueden mantener ocupada la unidad.
+#include "engine-messages.iss"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked; Check: not IsPortable
 
 [Files]
-Source: "..\dist\Muta\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\Muta\*"; DestDir: "{app}"; Excludes: "\engines\*,\engines.ini,\portable.ini,\data\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{tmp}\{#Engine0File}"; DestDir: "{app}\engines"; ExternalSize: {#Engine0Size}; Hash: "{#Engine0Hash}"; Flags: external extractarchive recursesubdirs ignoreversion; Check: NeedEngineDownload(0)
+Source: "{tmp}\{#Engine1File}"; DestDir: "{app}\engines"; ExternalSize: {#Engine1Size}; Hash: "{#Engine1Hash}"; Flags: external extractarchive recursesubdirs ignoreversion; Check: NeedEngineDownload(1)
+Source: "{tmp}\{#Engine2File}"; DestDir: "{app}\engines"; ExternalSize: {#Engine2Size}; Hash: "{#Engine2Hash}"; Flags: external extractarchive recursesubdirs ignoreversion; Check: NeedEngineDownload(2)
 Source: "portable.ini"; DestDir: "{app}"; Flags: ignoreversion; Check: IsPortable
 
 [Icons]
@@ -111,7 +117,7 @@ Type: files; Check: not IsPortable; Name: "{autoprograms}\Muta Converter\Muta Co
 Type: dirifempty; Check: not IsPortable; Name: "{autoprograms}\Muta Converter"
 
 [Run]
-Filename: "{app}\Muta.exe"; Parameters: "configure --language {language}"; Flags: runhidden waituntilterminated runasoriginaluser
+Filename: "{app}\Muta.exe"; Parameters: "configure --language {language}"; BeforeInstall: SaveEnginePaths; Flags: runhidden waituntilterminated runasoriginaluser
 Filename: "{app}\Muta.exe"; Parameters: "shell install"; Check: not IsPortable; Flags: runhidden waituntilterminated runasoriginaluser
 Filename: "{app}\Muta.exe"; Parameters: "autostart disable"; Check: not IsPortable; Flags: runhidden waituntilterminated runasoriginaluser
 Filename: "{app}\Muta.exe"; Parameters: "--preferences"; Description: "{cm:LaunchMuta}"; Flags: nowait postinstall skipifsilent runasoriginaluser
@@ -130,6 +136,8 @@ begin
   else
     Result := CompareText(ExpandConstant('{param:MODE|installed}'), 'portable') = 0;
 end;
+
+#include "engine-code.iss"
 
 function DefaultDestination(Param: String): String;
 var
@@ -154,6 +162,7 @@ begin
     ModePage.SelectedValueIndex := 1
   else
     ModePage.SelectedValueIndex := 0;
+  InitializeEngines;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -165,6 +174,8 @@ begin
     else
       WizardForm.DirEdit.Text := DefaultDestination('');
   end;
+  if CurPageID = wpSelectDir then RefreshEngines;
+  if CurPageID = wpReady then Result := DownloadEngines;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -175,10 +186,18 @@ begin
   else if (IsPortable and FileExists(ExpandConstant('{app}\unins000.exe'))) or
     (not IsPortable and FileExists(ExpandConstant('{app}\portable.ini'))) then
     Result := CustomMessage('ModeConflict');
+  if Result = '' then begin
+    if not EnginesScanned then RefreshEngines;
+    if not DownloadEngines then Result := CustomMessage('DownloadFailed');
+  end;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  if CurPageID = EnginePage.ID then begin RefreshEngines; EnginesDownloaded := False; end;
   if (CurPageID = wpFinished) and IsPortable then
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + #13#10 + CustomMessage('EjectHint');
 end;
+
+[UninstallDelete]
+Type: files; Name: "{app}\engines.ini"

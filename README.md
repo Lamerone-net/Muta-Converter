@@ -2,7 +2,7 @@
 
 Muta is a cross-platform file converter by WoollySheep, built in Python for converting files directly from the right-click menu. It supports images, documents, audio, video and Apple iWork files, with a graphical installer, portable Windows mode and per-conversion settings.
 
-Early working version: **0.2.1**. Windows is the first integration target. The conversion core and Qt interface also run on macOS and Linux; their native file-manager integrations are not implemented yet.
+Early working version: **0.3.0**. Windows is the first integration target. The conversion core and Qt interface also run on macOS and Linux; their native file-manager integrations are not implemented yet.
 
 ## Screenshots
 
@@ -42,6 +42,16 @@ Images live in [`docs/screenshots`](docs/screenshots/README.md); `scripts/screen
 
 The Windows menu is a snapshot of available engines and enabled presets. Saving preferences updates an installed menu. After installing/removing an external engine, use **Application → Installa / aggiorna menu**. Availability is determined by extension and installed engines, not by inspecting file contents; corrupt, encrypted or incompatible files can still fail.
 
+## Lightweight Windows installer
+
+Setup contains Muta itself (about 54 MB), with separate conversion-engine downloads. In a normal installation it detects LibreOffice or OpenOffice, FFmpeg and 7-Zip using standard locations, the PATH and Windows application registrations. Detected paths are displayed. Unchecked boxes reuse those programs without downloading them; checking **Download a private copy** installs a Muta-only engine. Missing engines are selected by default, but can be deselected; their conversions then remain unavailable. Images and Markdown-to-HTML need no external engines. LibreOffice supplies office formats, FFmpeg audio/video and 7-Zip archives.
+
+OpenOffice is supported through its own Python/UNO runtime. It can export ODS to XLS/CSV/PDF and documents to DOC/ODT/RTF/TXT/PDF. DOCX, XLSX, PPTX and EPUB export, Apple iWork imports and XLSB input require LibreOffice. Available menus reflect these differences. Files, codecs and layout still depend on the installed engine's capabilities.
+
+Before installation, setup obtains only the selected components and verifies their SHA-256 hashes. Downloaded engines stay under Muta's `engines` folder; shared programs are never modified or uninstalled. Cancelling or failing a download leaves the existing installation untouched. Run setup again to add missing components. A local `engines.ini` records selected host paths; explicit paths in Preferences override these in normal mode. An upgrade reuses existing private engines and does not remove old private copies just because a shared program is selected.
+
+For offline installation, put the matching release's `Muta-<version>-Engine-*-Windows-x64.zip` files beside setup. Their hashes must match that particular installer build. A fresh portable installation needs all three components, from downloads or matching local archives. The downloadable portable ZIP already contains everything. For unattended setup, network access requires `/DOWNLOADENGINES=1`; normal installs may use `/ENGINES=none` to skip missing engines. Interactive setup asks through the visible component choices and Install button.
+
 ## Portable Windows installation
 
 Double-clicking setup requests administrator permission immediately through Windows UAC.
@@ -50,7 +60,7 @@ select a writable folder such as `E:\Muta`; running the resulting app needs no e
 Normal installation defaults to `C:\Programs\Muta` (existing
 normal installations keep their registered directory).
 
-Portable mode copies the complete Windows app and engines, creates `portable.ini`,
+Portable mode obtains private engines and copies the complete Windows app, creates `portable.ini`,
 and stores preferences and downloaded updates in `data` beside `Muta.exe`. It creates
 no shortcuts, uninstall registration, startup entry or Explorer context menu. It does
 not change an existing installed copy of Muta. Moving the entire folder preserves
@@ -131,7 +141,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m muta --preferences
 ```
 
-Windows builds include private LibreOffice, FFmpeg and 7-Zip engines. Source runs and macOS/Linux builds still use separately installed engines. On macOS/Linux, use `.venv/bin/python` instead. Their executable paths can be configured in Preferences, or with `MUTA_FFMPEG`, `MUTA_LIBREOFFICE` and `MUTA_7ZIP`. A saved preference takes precedence over the environment variable.
+Windows build folders and portable ZIPs include private engines; Windows setup downloads them selectively. Source runs and macOS/Linux builds use separately installed engines. On macOS/Linux, use `.venv/bin/python` instead. Engine paths can be configured in Preferences, or with `MUTA_FFMPEG`, `MUTA_LIBREOFFICE` and `MUTA_7ZIP`. A saved preference takes precedence over the environment variable. Portable mode always uses its private engines.
 
 ```powershell
 # Check engines and available targets
@@ -162,7 +172,7 @@ Preferences are stored in `%APPDATA%\MutaConverter\settings.json` on Windows, `~
 # Build dist/Muta/Muta.exe and dist/Muta/muta-cli.exe
 .\.venv\Scripts\python.exe scripts/build.py
 
-# Build the graphical setup too (requires Inno Setup 6)
+# Build the graphical setup and separate engine ZIPs (requires Inno Setup 6.5+)
 .\.venv\Scripts\python.exe scripts/build.py --installer
 
 # Or use an explicit Inno Setup compiler path

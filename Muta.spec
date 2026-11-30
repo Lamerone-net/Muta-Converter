@@ -14,6 +14,7 @@ analysis = Analysis(
     pathex=[str(root / 'src')],
     binaries=[],
     datas=[(str(root / 'assets/branding/logo.png'), 'assets/branding'),
+           (str(root / 'src/muta/office_worker.py'), 'muta'),
            (str(root / 'assets/branding/icon.ico'), 'assets/branding'),
            (str(root / 'docs/third-party-notices.md'), '.'), *metadata,
            *collect_data_files('muta', includes=['locales/*.json']),

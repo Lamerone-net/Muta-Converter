@@ -1,10 +1,13 @@
 # Bundled Windows engines
 
-Muta's Windows packages include separate, unmodified conversion executables.
-The build verifies pinned upstream SHA-256 digests before extraction. The installer
-copies these private engines alongside Muta; it does not install office/file-manager
-applications, associations or shortcuts for them. Both installed and portable
-copies prefer these engines. Portable copies never search the host PATH.
+Muta's Windows portable ZIP includes separate, unmodified conversion executables.
+The lightweight setup detects existing programs and offers separate engine ZIPs
+from the matching GitHub release. The build verifies pinned upstream SHA-256 digests;
+setup checks an embedded SHA-256 for each downloaded or local archive before extraction.
+Private engines are copied alongside Muta, without office/file-manager associations
+or shortcuts. Normal copies can reuse installer-selected host programs, including
+OpenOffice with its own Python/UNO runtime and reduced format coverage. Portable
+copies always require private engines and never search the host PATH.
 
 - LibreOffice 26.8.3: MPL 2.0 and third-party licenses. See the bundled LICENSE,
   CREDITS and license directory. Source: https://download.documentfoundation.org/libreoffice/src/26.8.3/

@@ -102,7 +102,7 @@
   "La release non contiene un checksum SHA-256 verificabile.": "The release has no verifiable SHA-256 checksum.",
   "Larghezza": "Width",
   "Larghezza SVG in uscita (pixel)": "SVG output width (pixels)",
-  "LibreOffice (vuoto = rilevamento automatico)": "LibreOffice (empty = auto-detect)",
+  "LibreOffice (vuoto = rilevamento automatico)": "LibreOffice / OpenOffice (empty = auto-detect)",
   "LibreOffice non ha prodotto un file. Il formato/versione del documento potrebbe non essere supportato, oppure il file è protetto.": "LibreOffice did not produce a file. The document format/version may be unsupported, or the file is protected.",
   "Limite elementi nell'archivio": "Archive entry limit",
   "Limite estrazione (MiB)": "Extraction limit (MiB)",
@@ -225,5 +225,6 @@
   "Markdown troppo grande: massimo 8 MiB.": "Markdown file too large: maximum 8 MiB.",
   "Salva il file Markdown in UTF-8 prima di convertirlo.": "Save the Markdown file as UTF-8 before converting it.",
   "Le immagini Markdown devono trovarsi nella cartella del documento o nelle sue sottocartelle.": "Markdown images must be in the document folder or its subfolders.",
-  "Immagine Markdown non leggibile o non supportata: {0}": "Unreadable or unsupported Markdown image: {0}"
+  "Immagine Markdown non leggibile o non supportata: {0}": "Unreadable or unsupported Markdown image: {0}",
+  "Muta usa i programmi rilevati o i componenti privati scelti nel setup. Per aggiungere componenti mancanti, esegui di nuovo il setup. OpenOffice supporta meno formati di LibreOffice. Gli originali non vengono sovrascritti.": "Muta uses detected programs or private components selected in setup. Run setup again to add missing components. OpenOffice supports fewer formats than LibreOffice. Originals are never overwritten."
 }

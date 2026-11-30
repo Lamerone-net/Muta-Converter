@@ -21,6 +21,8 @@ if sys.platform == 'win32':
         shutil.copy2(installer, output / installer.name)
         # Versions <= 0.1.3 discover updates by this exact legacy filename.
         shutil.copy2(installer, output / f'Muta-Converter-{version}-Setup.exe')
+        for package in (root / 'dist/installer').glob(f'Muta-{version}-Engine-*-Windows-x64.zip'):
+            shutil.copy2(package, output / package.name)
 else:
     folder = 'Muta.app' if sys.platform == 'darwin' else 'Muta'
     shutil.make_archive(str(base), 'gztar', root / 'dist', folder)

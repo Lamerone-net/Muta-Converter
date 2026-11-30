@@ -102,7 +102,7 @@
   "La release non contiene un checksum SHA-256 verificabile.": "La versión no contiene una suma SHA-256 verificable.",
   "Larghezza": "Anchura",
   "Larghezza SVG in uscita (pixel)": "Anchura SVG de salida (píxeles)",
-  "LibreOffice (vuoto = rilevamento automatico)": "LibreOffice (vacío = detección automática)",
+  "LibreOffice (vuoto = rilevamento automatico)": "LibreOffice / OpenOffice (vacío = detección automática)",
   "LibreOffice non ha prodotto un file. Il formato/versione del documento potrebbe non essere supportato, oppure il file è protetto.": "LibreOffice no ha generado ningún archivo. El formato o la versión pueden no ser compatibles, o el archivo está protegido.",
   "Limite elementi nell'archivio": "Límite de elementos del archivo",
   "Limite estrazione (MiB)": "Límite de extracción (MiB)",
@@ -225,5 +225,6 @@
   "Markdown troppo grande: massimo 8 MiB.": "Archivo Markdown demasiado grande: máximo 8 MiB.",
   "Salva il file Markdown in UTF-8 prima di convertirlo.": "Guarda el archivo Markdown en UTF-8 antes de convertirlo.",
   "Le immagini Markdown devono trovarsi nella cartella del documento o nelle sue sottocartelle.": "Las imágenes Markdown deben estar en la carpeta del documento o sus subcarpetas.",
-  "Immagine Markdown non leggibile o non supportata: {0}": "Imagen Markdown ilegible o no compatible: {0}"
+  "Immagine Markdown non leggibile o non supportata: {0}": "Imagen Markdown ilegible o no compatible: {0}",
+  "Muta usa i programmi rilevati o i componenti privati scelti nel setup. Per aggiungere componenti mancanti, esegui di nuovo il setup. OpenOffice supporta meno formati di LibreOffice. Gli originali non vengono sovrascritti.": "Muta usa programas detectados o componentes privados elegidos en el instalador. Ejecútalo de nuevo para añadir componentes que falten. OpenOffice admite menos formatos que LibreOffice. Los originales nunca se sobrescriben."
 }

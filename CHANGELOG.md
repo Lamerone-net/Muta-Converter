@@ -4,6 +4,19 @@ All notable changes are recorded here. Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- Lightweight Windows setup detects existing conversion engines and offers separate, size-labelled downloads for LibreOffice, FFmpeg and 7-Zip. Downloads require the user's installation choices and are verified against SHA-256 hashes embedded in setup.
+- Portable setup obtains its own engine copies; offline installation can use matching engine archives beside the installer. Existing private engines are reused.
+- Use installed Apache OpenOffice through its Python/UNO bridge, with isolated profiles and only its supported export formats shown in menus.
+
+### Changed
+
+- Windows releases publish conversion engines as separate assets instead of embedding them in the setup executable. The portable ZIP remains self-contained.
+- Normal installations retain installer-selected host engine paths; shared programs are never installed, modified or removed by Muta.
+
 ## [0.2.1] - 2026-11-30
 
 ### Added

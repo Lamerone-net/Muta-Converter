@@ -85,8 +85,10 @@ def targets_for(source: Path, available_only: bool = True) -> list[str]:
         return targets
     if family.engine == "pillow":
         return [t for t in targets if image_supported(source.suffix.lstrip("."), t)]
-    if find_engine(family.engine):
-        return targets
+    engine = find_engine(family.engine)
+    if engine:
+        from .engine_discovery import office_supported
+        return [t for t in targets if family.engine != 'libreoffice' or t == 'html' or office_supported(engine, source.suffix, t)]
     return ["html"] if family.name == "markdown" else []
 
 
@@ -130,6 +132,10 @@ def convert(source: Path | str, target: str, output_dir: Path | None = None,
         executable = find_engine(family.engine)
         if not executable:
             raise ConversionError(tr('Motore mancante: {0}. Installalo e riavvia Muta.', family.engine))
+        if family.engine == 'libreoffice':
+            from .engine_discovery import office_supported
+            if not office_supported(executable, source.suffix, target):
+                raise ConversionError(tr('Conversione {0} → {1} non supportata.', source.suffix, target))
     elif family.engine == "pillow" and not image_supported(source.suffix.lstrip("."), target):
         raise ConversionError(tr("Codec immagine non disponibile. Per HEIC/HEIF installa l'extra heif."))
     directory = Path(output_dir).expanduser().resolve() if output_dir else source.parent

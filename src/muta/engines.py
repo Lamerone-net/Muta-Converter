@@ -14,6 +14,7 @@ from PIL import Image, ImageOps
 
 from .catalog import Family
 from .runtime import bundled_engine, is_portable
+from .engine_discovery import host_engine, installer_engine, is_openoffice, office_supported
 
 try:
     import pillow_heif
@@ -31,30 +32,13 @@ class ConversionError(Exception):
 
 def find_engine(name: str) -> str | None:
     bundled = bundled_engine(name)
-    if bundled:
-        return str(bundled)
     if is_portable():
-        return None
+        return str(bundled) if bundled else None
     variable = {"ffmpeg": "MUTA_FFMPEG", "libreoffice": "MUTA_LIBREOFFICE", "sevenzip": "MUTA_7ZIP"}[name]
     override = os.environ.get(variable)
     if override:
         return str(Path(override).resolve()) if Path(override).is_file() else None
-    commands = {"ffmpeg": ("ffmpeg",), "libreoffice": ("soffice", "libreoffice"),
-                "sevenzip": ("7zz", "7z", "7za")}[name]
-    for command in commands:
-        found = shutil.which(command)
-        if found:
-            return found
-    if name == "libreoffice":
-        candidates = [Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")]
-        for variable in ("ProgramFiles", "ProgramFiles(x86)"):
-            if os.environ.get(variable):
-                candidates.append(Path(os.environ[variable]) / "LibreOffice/program/soffice.exe")
-        return next((str(p) for p in candidates if p.is_file()), None)
-    if name == "sevenzip":
-        candidate = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "7-Zip/7z.exe"
-        return str(candidate) if candidate.is_file() else None
-    return None
+    return installer_engine(name) or (str(bundled) if bundled else None) or host_engine(name)
 
 
 def diagnostics() -> dict[str, str | None]:
@@ -143,6 +127,26 @@ def run_process(command: list[str], timeout: int, cwd: Path | None = None) -> st
 
 def convert_office(source: Path, destination: Path, target: str, family: Family,
                    executable: str, settings) -> None:
+    if is_openoffice(executable):
+        if not office_supported(executable, source.suffix, target):
+            raise ConversionError(tr('Conversione {0} → {1} non supportata.', source.suffix, target))
+        with tempfile.TemporaryDirectory(prefix='muta-office-', dir=destination.parent) as folder:
+            root = Path(folder)
+            filter_name, _, filter_options = OFFICE_FILTERS[family.name][target].partition(':')
+            if target == 'csv':
+                filter_options = f'{ord(settings.csv_separator)},34,76,1'
+            request = {'executable': executable, 'profile': str(root / 'profile'),
+                       'source': str(source), 'destination': str(destination), 'filter': filter_name,
+                       'filter_options': filter_options}
+            if target == 'pdf':
+                request['pdf'] = {'Quality': settings.pdf_quality, 'UseLosslessCompression': settings.pdf_lossless}
+            job = root / 'request.json'
+            job.write_text(json.dumps(request), encoding='utf-8')
+            run_process([str(Path(executable).parent / 'python.exe'),
+                         str(Path(__file__).with_name('office_worker.py')), str(job)], settings.timeout)
+            if not destination.is_file() or not destination.stat().st_size:
+                raise ConversionError(tr('Il motore ha restituito un errore ({0}).\n{1}', 'OpenOffice', source.name))
+        return
     # Separate profile also avoids forwarding to an already-open office session.
     with tempfile.TemporaryDirectory(prefix="muta-office-", dir=destination.parent) as folder:
         root = Path(folder)

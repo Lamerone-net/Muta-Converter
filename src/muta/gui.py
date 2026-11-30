@@ -351,7 +351,7 @@ class Preferences(QDialog):
                             ("libreoffice", tr('LibreOffice (vuoto = rilevamento automatico)')),
                             ("ffmpeg", tr('FFmpeg (vuoto = rilevamento automatico)')),
                             ("sevenzip", tr('7-Zip (vuoto = rilevamento automatico)'))):
-            if key != 'output_dir' and bundled_engine(key):
+            if key != 'output_dir' and is_portable():
                 continue
             row = QWidget()
             box = QHBoxLayout(row)
@@ -378,8 +378,7 @@ class Preferences(QDialog):
         layout.addRow(refresh)
         info = QLabel(tr("Gli originali non vengono sovrascritti. I nomi già esistenti ricevono un numero.\nHEIC/HEIF richiede pillow-heif. I codec audio/video dipendono dalla build FFmpeg.\nInstalla LibreOffice per abilitare i documenti, inclusa l'importazione iWork.\nInstalla 7-Zip per ZIP, TGZ, 7Z e altri archivi; ARJ/RAR sono solo in ingresso.\nDopo l'installazione di un motore, aggiorna il menu contestuale.\nNot mutable indica l'assenza di preset disponibili; il menu Windows usa lo stile standard."))
         info.setWordWrap(True)
-        if all(bundled_engine(key) for key in ('libreoffice', 'ffmpeg', 'sevenzip')):
-            info.setText(tr('Motori di conversione inclusi in Muta. I file vengono elaborati sul computer e gli originali non vengono sovrascritti.'))
+        info.setText(tr('Muta usa i programmi rilevati o i componenti privati scelti nel setup. Per aggiungere componenti mancanti, esegui di nuovo il setup. OpenOffice supporta meno formati di LibreOffice. Gli originali non vengono sovrascritti.'))
         if is_portable():
             info.setText(tr("Modalità portable: preferenze nella cartella data. Usa Converti file per scegliere i file. Chiudi Muta prima di rimuovere la chiavetta."))
         layout.addRow(info)
