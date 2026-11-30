@@ -15,7 +15,13 @@ def main():
     parser.add_argument('--installer', action='store_true', help='Richiede Inno Setup su Windows')
     parser.add_argument('--iscc', type=Path, help='Percorso del compilatore Inno Setup')
     args = parser.parse_args()
+    engines = None
+    if sys.platform == 'win32':
+        from bundle_windows import stage
+        engines = stage()
     subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', str(ROOT / 'Muta.spec')], cwd=ROOT, check=True)
+    if engines:
+        shutil.copytree(engines, ROOT / 'dist/Muta/engines', dirs_exist_ok=True)
     if args.installer:
         if sys.platform != 'win32':
             parser.error('L’installer Inno Setup si costruisce su Windows.')

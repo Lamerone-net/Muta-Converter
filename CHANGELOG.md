@@ -4,6 +4,27 @@ All notable changes are recorded here. Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
+### Added
+
+- Windows setup offers portable installation into a chosen folder or USB drive, without shortcuts, startup entries or host Explorer integration. The portable app runs without elevation.
+- Windows bundles include private, pinned LibreOffice 26.8.3, FFmpeg 9.1 and 7-Zip 26.06 engines; portable mode never depends on host installations.
+- Portable preferences and downloads stay beside the app; updates retain the selected mode and directory.
+- Every GUI conversion opens format-specific settings, with an opt-in checkbox to save defaults. SVG raster conversions retain dimensions, aspect ratio and DPI controls.
+
+### Changed
+
+- Double-clicking Windows setup requests administrator permission immediately through UAC; no manual "Run as administrator" is needed.
+- Muta runs as a normal taskbar window and exits when closed. Removed the system tray, login startup task and preset management button toolbar.
+- Preferences list conversion presets and format choices alphabetically.
+- External conversion processes and their children are owned and cleaned up after completion or timeout.
+
+### Fixed
+
+- ODS conversion no longer depends on a separately installed office suite in Windows bundles.
+- Cancelling a batch leaves saved defaults unchanged; closing active conversion windows cannot leave a worker behind.
+
 ## [0.1.8] - 2026-11-26
 
 ### Fixed

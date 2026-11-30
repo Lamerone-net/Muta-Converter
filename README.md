@@ -1,16 +1,17 @@
 # Muta
 
-Muta is a cross-platform file converter by WoollySheep, built in Python for converting files directly from the right-click menu. It supports images, documents, audio, video and Apple iWork files, with a graphical installer, a system tray icon and customizable conversion presets.
+Muta is a cross-platform file converter by WoollySheep, built in Python for converting files directly from the right-click menu. It supports images, documents, audio, video and Apple iWork files, with a graphical installer, portable Windows mode and per-conversion settings.
 
-Early working version: **0.1.8**. Windows is the first integration target. The conversion core and Qt interface also run on macOS and Linux; their native file-manager integrations are not implemented yet.
+Early working version: **0.2.0**. Windows is the first integration target. The conversion core and Qt interface also run on macOS and Linux; their native file-manager integrations are not implemented yet.
 
 ## Application
 
 - Graphical Windows installer, defaulting to `C:\Programs\Muta` with administrator rights and an editable destination.
-- Tray menu: **Preferences**, **About**, separator, **Quit**.
+- Normal application window with a taskbar entry. Closing it exits Muta; there is no system tray process or startup task.
 - English, French, German, Spanish and Italian. The installer language also sets the app and context-menu language.
 - Preferences tabs: **Conversion Presets**, **Application**, **Updates**, **About**.
-- Create, duplicate, reorder, enable and remove presets. Choose input extensions and output format.
+- Alphabetically sorted conversion presets. The add/duplicate/delete/reorder toolbar has been removed.
+- Every GUI conversion asks for the destination settings. **Use these settings as defaults** saves them to that conversion preset only after confirmation; cancelling a batch saves nothing.
 - Preset labels use `MKV - Matroska`, `PPT - PowerPoint`, etc.; legacy generated labels migrate automatically.
 - Image quality, scale, rotation, transparency background and explicit first-frame extraction.
 - Video CRF, H.264 encoding speed, scale, rotation, audio inclusion and AAC/Opus bitrate.
@@ -21,6 +22,35 @@ Early working version: **0.1.8**. Windows is the first integration target. The c
 - Processing stays local. Originals are preserved; collisions receive numbered filenames.
 
 The Windows menu is a snapshot of available engines and enabled presets. Saving preferences updates an installed menu. After installing/removing an external engine, use **Application → Installa / aggiorna menu**. Availability is determined by extension and installed engines, not by inspecting file contents; corrupt, encrypted or incompatible files can still fail.
+
+## Portable Windows installation
+
+Double-clicking setup requests administrator permission immediately through Windows UAC.
+The wizard then offers **Install on this computer** and **Portable**. For portable mode,
+select a writable folder such as `E:\Muta`; running the resulting app needs no elevation.
+Normal installation defaults to `C:\Programs\Muta` (existing
+normal installations keep their registered directory).
+
+Portable mode copies the complete Windows app and engines, creates `portable.ini`,
+and stores preferences and downloaded updates in `data` beside `Muta.exe`. It creates
+no shortcuts, uninstall registration, startup entry or Explorer context menu. It does
+not change an existing installed copy of Muta. Moving the entire folder preserves
+settings and engines even if the USB drive letter changes. Absolute output folders
+selected by the user may need updating on another computer; the default saves beside
+the input file.
+
+Launch `Muta.exe`, use **Convert files…**, select a conversion, then confirm its settings.
+Muta remains visible in the Windows taskbar. Close conversion windows and the main
+window before using **Safely Remove Hardware**. Conversion processes are owned and
+cleaned up, including on timeout; closing an active conversion is blocked until the
+current file finishes. Other applications may also prevent Windows from ejecting a
+USB drive. Muta does not eject drives automatically.
+
+Portable updates launch the same installer with portable mode and the existing
+folder selected. Data is preserved. The setup refuses to mix portable and installed
+layouts in one folder. A portable copy uses only bundled external engines, never
+programs or engine overrides from the host PC. Windows builds run on compatible
+Windows machines; separate binaries are required for macOS/Linux.
 
 ## Formats and engines
 
@@ -36,7 +66,7 @@ The Windows menu is a snapshot of available engines and enabled presets. Saving 
 
 The complete catalogue is in `src/muta/catalog.py`. A listed extension is a supported routing option, not a guarantee that every variant or codec is readable.
 
-**SVG conversion dialog:** Starting an SVG-to-bitmap conversion from Explorer or Preferences opens a dialog for that file. Set final width and height in pixels, lock/unlock the aspect ratio, and choose print resolution in DPI. Changes affect only that conversion. DPI controls physical print size without changing pixel count; it is stored in PNG, JPG, TIFF, BMP and PDF. Other output formats show DPI as unavailable; ICO keeps its 256 × 256 canvas. Cancelling stops the batch before any conversion starts. The CLI stays non-interactive: `muta convert --to png --width 1200 --dpi 300 logo.svg` (height is inferred if omitted).
+**SVG conversion dialog:** Starting an SVG-to-bitmap conversion from Explorer or Preferences opens a dialog for that file. Set final width and height in pixels, lock/unlock the aspect ratio, and choose print resolution in DPI. Changes affect only that conversion unless **Use these settings as defaults** is checked. DPI controls physical print size without changing pixel count; it is stored in PNG, JPG, TIFF, BMP and PDF. Other output formats show DPI as unavailable; ICO keeps its 256 × 256 canvas. Cancelling stops the batch before any conversion starts. The CLI stays non-interactive: `muta convert --to png --width 1200 --dpi 300 logo.svg` (height is inferred if omitted).
 
 **SVG:** SVG inputs are rasterized with bundled resvg, including nested SVG viewports; PDF output also contains a raster image. Dimensions come from the SVG size/viewBox and the preset scale. Transparent PNG/WebP output, rotation and opaque background settings are supported. SVG support is not identical to a browser; complex filters, text layout and browser-specific features may differ. Fonts must be installed. External images, scripts and HTML content are rejected; raster images must be embedded. Animated SVG requires explicit first-frame export. Input is limited to 32 MiB and rendering to 40 million pixels / 16,384 pixels per side.
 
@@ -78,12 +108,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m muta --preferences
 ```
 
-On macOS/Linux, use `.venv/bin/python` instead. Install FFmpeg, LibreOffice and 7-Zip separately to enable their formats. They are not bundled in the application installer. Their executable paths can be configured in Preferences, or with `MUTA_FFMPEG`, `MUTA_LIBREOFFICE` and `MUTA_7ZIP`. A saved preference takes precedence over the environment variable.
+Windows builds include private LibreOffice, FFmpeg and 7-Zip engines. Source runs and macOS/Linux builds still use separately installed engines. On macOS/Linux, use `.venv/bin/python` instead. Their executable paths can be configured in Preferences, or with `MUTA_FFMPEG`, `MUTA_LIBREOFFICE` and `MUTA_7ZIP`. A saved preference takes precedence over the environment variable.
 
 ```powershell
-# Start directly in the tray
-.\.venv\Scripts\python.exe -m muta --tray
-
 # Check engines and available targets
 .\.venv\Scripts\python.exe -m muta doctor
 .\.venv\Scripts\python.exe -m muta formats "C:\Images\photo.webp"
@@ -104,7 +131,7 @@ On macOS/Linux, use `.venv/bin/python` instead. Install FFmpeg, LibreOffice and 
 
 Use the packaged `muta-cli.exe` for terminal commands; `Muta.exe` is the windowless GUI executable. Each conversion is run in a temporary directory and published only after the engine succeeds. Publication reserves a unique output name exclusively, preventing simultaneous conversions from overwriting each other. An external process reading the output during the final copy may observe a partially written file; a machine/process crash during publication can leave a partial file. Failed conversions handled by Muta clean up their outputs.
 
-Preferences are stored in `%APPDATA%\MutaConverter\settings.json` on Windows, `~/Library/Application Support/MutaConverter` on macOS and `$XDG_CONFIG_HOME/muta-converter` (normally `~/.config/muta-converter`) on Linux. These internal paths retain their original names so upgrades keep existing settings. `MUTA_CONFIG_DIR` overrides this for development. Only one tray instance per configuration is allowed. Closing Preferences keeps the tray running when a tray is available. Without a tray, Preferences remains the application's main window.
+Preferences are stored in `%APPDATA%\MutaConverter\settings.json` on Windows, `~/Library/Application Support/MutaConverter` on macOS and `$XDG_CONFIG_HOME/muta-converter` (normally `~/.config/muta-converter`) on Linux. These internal paths retain their original names so upgrades keep existing settings. `MUTA_CONFIG_DIR` overrides this for development. Only one preferences window per configuration is allowed. Closing it exits the application. Portable mode always stores settings in its own data folder and ignores MUTA_CONFIG_DIR.
 
 ## Build
 
@@ -119,7 +146,7 @@ Preferences are stored in `%APPDATA%\MutaConverter\settings.json` on Windows, `~
 .\.venv\Scripts\python.exe scripts/build.py --installer --iscc "C:\Tools\Inno Setup 6\ISCC.exe"
 ```
 
-The Windows installer is written to `dist/installer/Muta-<version>-Setup.exe`. Its default destination is `<system drive>\Programs\Muta` (normally `C:\Programs\Muta`), not AppData. The destination page remains visible, and installation requires administrator privileges. This is an x64 build, so it does not use a `(x86)` folder. It always installs or refreshes the context menu for the current user. This is a required feature, with no installer checkbox or removal button in Preferences. Startup at login and the desktop shortcut remain optional. It then starts the tray app as the original user. Uninstall removes Muta's menu and startup entry for the uninstalling account while retaining user preferences and converted files. This initial installer is unsigned.
+The Windows installer is written to `dist/installer/Muta-<version>-Setup.exe`. Its default destination is `<system drive>\Programs\Muta` (normally `C:\Programs\Muta`), not AppData. The destination page remains visible, and installation requires administrator privileges. This is an x64 build, so it does not use a `(x86)` folder. In normal installation mode it always installs or refreshes the context menu for the current user. This is a required feature, with no installer checkbox or removal button in Preferences. The desktop shortcut is optional for normal installations. The installer removes legacy login startup and can open Muta as the original user after setup. Uninstall removes Muta's menu and startup entry for the uninstalling account while retaining user preferences and converted files. This initial installer is unsigned.
 
 Build on each target operating system: PyInstaller does not cross-compile Windows, macOS and Linux apps from a single host. The GitHub Actions workflow prepares native builds. The macOS output includes an `.app`, while Linux produces an application folder. macOS notarization, Linux desktop packages and native Finder/file-manager menus remain future work. Windows packaging currently targets x64.
 
@@ -150,9 +177,9 @@ SHA-256 verification detects corruption or a file changed after download; it is 
 
 ## Language
 
-The installer offers English, French, German, Spanish and Italian. It saves the selected language before registering the Explorer menu and launching the tray app. English installs display `Muta · Convert to`; changing the installation language also refreshes existing Muta menu entries.
+The installer offers English, French, German, Spanish and Italian. It saves the selected language before registering the Explorer menu and launching Muta. English installs display `Muta · Convert to`; changing the installation language also refreshes existing Muta menu entries.
 
-Change language later in **Preferences → Application → Language**, then save. The installed context menu changes immediately; restart Muta to apply the new language to the open interface and tray. Custom preset names are preserved. Update installers receive the selected language automatically. Existing settings without a language keep Italian until changed in Preferences or by the new installer.
+Change language later in **Preferences → Application → Language**, then save. The installed context menu changes immediately; restart Muta to apply the new language to the open interface. Custom preset names are preserved. Update installers receive the selected language automatically. Existing settings without a language keep Italian until changed in Preferences or by the new installer.
 
 Translation catalogues live in `src/muta/locales/`. Qt button/dialog translations are bundled. Technical format and codec names, external-tool output and release notes supplied by GitHub remain in their original language. For development, `muta configure --language en` persists the language; `scripts/preview_ui.py --all` renders all five interfaces.
 
@@ -163,7 +190,7 @@ Translation catalogues live in `src/muta/locales/`. Qt button/dialog translation
 .\.venv\Scripts\python.exe scripts/preview_ui.py
 ```
 
-Tests exercise actual image conversion, concurrency/collisions, corrupt inputs, explicit animation flattening, iWork routing, settings persistence, unavailable-engine handling, menu generation, Qt preset editing and release preparation. An actual audio roundtrip runs when FFmpeg is available; archive roundtrips and malicious-path rejection run with 7-Zip. LibreOffice/iWork fidelity, Explorer rendering, tray interactions and installation/uninstallation require native integration checks; unit tests do not establish those results.
+Tests exercise actual image conversion, concurrency/collisions, corrupt inputs, explicit animation flattening, iWork routing, settings persistence, unavailable-engine handling, menu generation, Qt preset editing and release preparation. An actual audio roundtrip runs when FFmpeg is available; archive roundtrips and malicious-path rejection run with 7-Zip. LibreOffice/iWork fidelity, Explorer rendering, portable lifecycle and installation/uninstallation require native integration checks; unit tests do not establish those results.
 
 ## Technical references
 
@@ -172,7 +199,6 @@ Tests exercise actual image conversion, concurrency/collisions, corrupt inputs, 
 - [Apple iWork export families](https://support.apple.com/en-gb/105050)
 - [FFmpeg command-line documentation](https://ffmpeg.org/ffmpeg.html)
 - [7-Zip supported formats](https://www.7-zip.org/)
-- [Qt system tray API](https://doc.qt.io/qtforpython-6/PySide6/QtWidgets/QSystemTrayIcon.html)
 - [Windows context-menu conditions](https://devblogs.microsoft.com/oldnewthing/20130207-00/?p=5323)
 - [Modern Windows Explorer integration](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
 - [PyInstaller platform requirements](https://pyinstaller.org/en/stable/requirements.html)
@@ -180,4 +206,4 @@ Tests exercise actual image conversion, concurrency/collisions, corrupt inputs, 
 
 ## Updating on Windows
 
-Install a newer setup over the existing installation; normally no uninstall, sign-out or reboot is needed. Finish conversions, choose **Quit** from the Muta tray menu, run the new installer and start Muta again. Verify the version in **About**. Installation refreshes an existing context menu and migrates preferences. If needed, use **Preferences → Application → Install / update menu**. A fresh installation defaults to `C:\Programs\Muta`; upgrades can retain the older `Muta Converter` folder name. The folder name does not indicate the version. GitHub releases and local `dist` builds are separate files; always check the version in the setup filename.
+Install a newer setup over the existing installation; normally no uninstall, sign-out or reboot is needed. Finish conversions, close Muta, run the new installer and start Muta again. When upgrading from a version with a tray icon, use its **Quit** command first. Verify the version in **About**. Installation refreshes an existing context menu and migrates preferences. If needed, use **Preferences → Application → Install / update menu**. A fresh installation defaults to `C:\Programs\Muta`; upgrades can retain the older `Muta Converter` folder name. The folder name does not indicate the version. GitHub releases and local `dist` builds are separate files; always check the version in the setup filename.

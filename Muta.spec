@@ -35,4 +35,4 @@ collection = COLLECT(gui, cli, analysis.binaries, analysis.datas,
                      strip=False, upx=False, name='Muta')
 if sys.platform == 'darwin':
     bundle = BUNDLE(collection, name='Muta.app', bundle_identifier='net.lamerone.muta',
-                    info_plist={'LSUIElement': True, 'CFBundleShortVersionString': version})
+                    info_plist={'LSUIElement': False, 'CFBundleShortVersionString': version})

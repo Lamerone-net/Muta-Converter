@@ -3,6 +3,7 @@ from pathlib import Path
 import platform
 import shutil
 import sys
+import zipfile
 from release import current_version
 
 root = Path(__file__).resolve().parents[1]
@@ -12,7 +13,9 @@ version = current_version()
 system = {'win32': 'Windows', 'darwin': 'macOS'}.get(sys.platform, 'Linux')
 base = output / f'Muta-{version}-{system}-{platform.machine()}'
 if sys.platform == 'win32':
-    shutil.make_archive(str(base), 'zip', root / 'dist', 'Muta')
+    archive = shutil.make_archive(str(base) + '-Portable', 'zip', root / 'dist', 'Muta')
+    with zipfile.ZipFile(archive, 'a', compression=zipfile.ZIP_DEFLATED) as portable:
+        portable.writestr('Muta/portable.ini', '[Muta]\nPortable=1\n')
     installer = root / f'dist/installer/Muta-{version}-Setup.exe'
     if installer.is_file():
         shutil.copy2(installer, output / installer.name)

@@ -1,4 +1,4 @@
-"""Qt preferences, tray application and responsive conversion progress."""
+"""Qt preferences and responsive conversion progress."""
 
 from __future__ import annotations
 from .i18n import tr, set_language, configure_qt, application, LANGUAGES
@@ -11,21 +11,23 @@ import sys
 import threading
 
 from PySide6.QtCore import QLockFile, QThread, QTimer, Qt, Signal, QUrl
-from PySide6.QtGui import QAction, QIcon, QDesktopServices
+from PySide6.QtGui import QIcon, QDesktopServices
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog,
     QFormLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea,
-    QSpinBox, QSplitter, QStyle, QSystemTrayIcon, QTabWidget, QTextEdit, QVBoxLayout, QWidget)
+    QListWidgetItem, QMessageBox, QProgressBar, QPushButton, QScrollArea,
+    QSpinBox, QSplitter, QStyle, QTabWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from . import __version__
 from .catalog import FAMILIES, family_for
 from .engines import ConversionError, diagnostics
 from .integration import install_menu, menu_installed, set_autostart
 from .service import Options, convert, targets_for
-from .settings import Preset, Settings, clone_preset, config_dir, load_settings, save_settings
+from .settings import Preset, Settings, config_dir, load_settings, save_settings
 from .updates import check_latest, download_installer, launch_installer
 from .resources import icon_path
+from .runtime import is_portable, bundled_engine
+from .gui_options import OptionEditor
 
 
 class UpdateWorker(QThread):
@@ -103,6 +105,7 @@ class ConversionDialog(QDialog):
         self.button = QPushButton(tr('Interrompi dopo il file corrente'))
         layout.addWidget(self.button)
         self.worker = ConversionWorker(files, target, options, output_dir, per_file_options)
+        self.busy = True
         self.worker.result.connect(lambda text, ok: self.log.append(("OK · " if ok else tr('ERRORE · ')) + text.replace("<", "&lt;")))
         self.worker.progress.connect(self.progress.setValue)
         self.worker.finished.connect(self.done_work)
@@ -110,7 +113,7 @@ class ConversionDialog(QDialog):
         QTimer.singleShot(0, self.worker.start)
 
     def stop_or_close(self):
-        if self.worker.isRunning():
+        if self.busy:
             self.worker.cancelled.set()
             self.button.setText(tr('Attendo il completamento del file corrente…'))
             self.button.setEnabled(False)
@@ -118,17 +121,18 @@ class ConversionDialog(QDialog):
             self.accept()
 
     def done_work(self):
+        self.busy = False
         count, errors = self.worker.completed, self.worker.failures
         self.heading.setText(tr('Terminato · {0} riusciti · {1} errori · {2} non elaborati', count - errors, errors, len(self.worker.files) - count))
         self.button.setText(tr('Chiudi'))
         self.button.setEnabled(True)
 
     def reject(self):
-        if not self.worker.isRunning():
+        if not self.busy:
             super().reject()
 
     def closeEvent(self, event):
-        if self.worker.isRunning():
+        if self.busy:
             event.ignore()
         else:
             event.accept()
@@ -143,7 +147,7 @@ class Preferences(QDialog):
         self.settings = settings
         self.current = None
         self.update_workers = []
-        self.setWindowTitle(tr('Muta · Preferences'))
+        self.setWindowTitle("Muta Portable" if is_portable() else tr('Muta · Preferences'))
         self.setWindowIcon(app_icon())
         self.resize(1000, 720)
         self.setMinimumSize(800, 560)
@@ -258,7 +262,7 @@ class Preferences(QDialog):
                for widget in QApplication.topLevelWidgets()):
             QMessageBox.information(self, tr('Aggiornamento pronto'), tr('Termina le conversioni prima di installare. Puoi ripetere il controllo aggiornamenti in seguito.'))
             return
-        answer = QMessageBox.question(self, tr('Installa aggiornamento'), tr("Avviare l'installer adesso?\nWindows richiederà l'autorizzazione amministratore.\nMuta verrà chiuso; l'installazione guidata chiederà come procedere."), QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        answer = QMessageBox.question(self, tr('Installa aggiornamento'), (tr("Aggiornare la copia portable? Muta verrà chiuso e l’installer userà la stessa cartella.") if is_portable() else tr("Avviare l'installer adesso?\nWindows richiederà l'autorizzazione amministratore.\nMuta verrà chiuso; l'installazione guidata chiederà come procedere.")), QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:
             try:
                 launch_installer(path, release)
@@ -274,11 +278,28 @@ class Preferences(QDialog):
             QApplication.quit()
 
     def closeEvent(self, event):
-        if any(worker.isRunning() for worker in self.update_workers):
+        if self.conversions_active():
+            event.ignore()
+        elif any(worker.isRunning() for worker in self.update_workers):
             self.update_status.setText(tr('Attendi il completamento del controllo o download in corso.'))
             event.ignore()
         else:
             event.accept()
+
+    def reject(self):
+        # Escape is another way to close a QDialog; keep downloads alive until done.
+        if self.conversions_active():
+            return
+        if self.update_workers:
+            self.update_status.setText(tr('Attendi il completamento del controllo o download in corso.'))
+            return
+        super().reject()
+
+    def conversions_active(self):
+        if any(isinstance(widget, ConversionDialog) and widget.busy for widget in QApplication.topLevelWidgets()):
+            self.status.setText(tr('Attendi la conversione in corso oppure interrompi la coda dalla finestra di avanzamento.'))
+            return True
+        return False
 
     def make_presets_tab(self):
         tab = QWidget()
@@ -291,14 +312,6 @@ class Preferences(QDialog):
         self.presets = QListWidget()
         self.presets.currentRowChanged.connect(self.select_preset)
         left_layout.addWidget(self.presets)
-        actions = QHBoxLayout()
-        for title, callback in (("+", self.add_preset), (tr('Duplica'), self.duplicate_preset),
-                                ("−", self.delete_preset), ("↑", lambda: self.move_preset(-1)),
-                                ("↓", lambda: self.move_preset(1))):
-            button = QPushButton(title)
-            button.clicked.connect(callback)
-            actions.addWidget(button)
-        left_layout.addLayout(actions)
         splitter.addWidget(left)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -316,49 +329,9 @@ class Preferences(QDialog):
         self.form.addRow("", self.enabled)
         self.form.addRow(tr('Formato di uscita'), self.target)
         self.form.addRow(tr('Formati di ingresso'), self.inputs)
-        self.fields = {}
-        specifications = [
-            ("quality", tr('Qualità immagine (JPG/WebP/AVIF)'), 1, 100),
-            ("svg_color_precision", tr('Dettaglio colori SVG (1–8)'), 1, 8),
-            ("svg_speckle", tr('Rimuovi macchie SVG (pixel)'), 0, 16),
-            ("scale", tr('Dimensioni (%)'), 1, 200),
-            ("video_crf", tr('Qualità video CRF (minore = migliore)'), 0, 51),
-            ("audio_bitrate", tr('Bitrate AAC/Opus (kbps)'), 32, 320),
-            ("pdf_quality", tr('Qualità immagini PDF'), 1, 100),
-            ("timeout", tr('Timeout motore esterno (secondi)'), 1, 86400),
-            ("archive_level", tr('Livello compressione (0–9)'), 0, 9),
-            ("archive_limit_mb", tr('Limite estrazione (MiB)'), 1, 1048576),
-            ("archive_max_files", tr("Limite elementi nell'archivio"), 1, 1000000),
-        ]
-        for key, label, low, high in specifications:
-            widget = QSpinBox()
-            widget.setRange(low, high)
-            self.fields[key] = widget
-            self.form.addRow(label, widget)
-        for key, label, choices in (
-            ("rotation", tr('Rotazione oraria'), ["0", "90", "180", "270"]),
-            ("video_preset", tr('Velocità encoder H.264'), ["ultrafast", "fast", "medium", "slow", "veryslow"]),
-            ("csv_separator", tr('Separatore CSV'), [",", ";", "Tab"]),
-        ):
-            widget = QComboBox()
-            widget.addItems(choices)
-            self.fields[key] = widget
-            self.form.addRow(label, widget)
-        for key, label in (("background", tr('Sfondo per formati senza trasparenza')),
-                            ("name_template", tr('Nome file: {name}, {format}'))):
-            widget = QLineEdit()
-            self.fields[key] = widget
-            self.form.addRow(label, widget)
-        for key, label in (("first_frame", tr('Solo prima pagina/fotogramma (scarta gli altri)')),
-                            ("svg_monochrome", tr('SVG in bianco e nero')),
-                            ("include_audio", tr('Includi la prima traccia audio')),
-                            ("pdf_lossless", tr('Immagini PDF senza perdita'))):
-            widget = QCheckBox(label)
-            self.fields[key] = widget
-            self.form.addRow(widget)
-        self.note = QLabel()
-        self.note.setWordWrap(True)
-        self.form.addRow(self.note)
+        self.editor = OptionEditor()
+        self.fields = self.editor.fields
+        self.form.addRow(self.editor)
         scroll.setWidget(form_widget)
         splitter.addWidget(scroll)
         splitter.setSizes([280, 650])
@@ -378,6 +351,8 @@ class Preferences(QDialog):
                             ("libreoffice", tr('LibreOffice (vuoto = rilevamento automatico)')),
                             ("ffmpeg", tr('FFmpeg (vuoto = rilevamento automatico)')),
                             ("sevenzip", tr('7-Zip (vuoto = rilevamento automatico)'))):
+            if key != 'output_dir' and bundled_engine(key):
+                continue
             row = QWidget()
             box = QHBoxLayout(row)
             box.setContentsMargins(0, 0, 0, 0)
@@ -388,14 +363,10 @@ class Preferences(QDialog):
             box.addWidget(field)
             box.addWidget(button)
             layout.addRow(label, row)
-        self.autostart = QCheckBox(tr("Avvia Muta nella systray all'accesso a Windows"))
-        self.autostart.setChecked(self.settings.autostart)
-        self.autostart.setEnabled(os.name == "nt")
-        layout.addRow(self.autostart)
         menu_buttons = QWidget()
         buttons = QHBoxLayout(menu_buttons)
         button = QPushButton(tr('Installa / aggiorna menu'))
-        button.setEnabled(os.name == "nt")
+        button.setEnabled(os.name == "nt" and not is_portable())
         button.clicked.connect(self.install_shell)
         buttons.addWidget(button)
         layout.addRow(tr('Esplora file'), menu_buttons)
@@ -407,11 +378,18 @@ class Preferences(QDialog):
         layout.addRow(refresh)
         info = QLabel(tr("Gli originali non vengono sovrascritti. I nomi già esistenti ricevono un numero.\nHEIC/HEIF richiede pillow-heif. I codec audio/video dipendono dalla build FFmpeg.\nInstalla LibreOffice per abilitare i documenti, inclusa l'importazione iWork.\nInstalla 7-Zip per ZIP, TGZ, 7Z e altri archivi; ARJ/RAR sono solo in ingresso.\nDopo l'installazione di un motore, aggiorna il menu contestuale.\nNot mutable indica l'assenza di preset disponibili; il menu Windows usa lo stile standard."))
         info.setWordWrap(True)
+        if all(bundled_engine(key) for key in ('libreoffice', 'ffmpeg', 'sevenzip')):
+            info.setText(tr('Motori di conversione inclusi in Muta. I file vengono elaborati sul computer e gli originali non vengono sovrascritti.'))
+        if is_portable():
+            info.setText(tr("Modalità portable: preferenze nella cartella data. Usa Converti file per scegliere i file. Chiudi Muta prima di rimuovere la chiavetta."))
         layout.addRow(info)
         self.tabs.addTab(tab, tr('Application'))
         self.refresh_engines()
 
-    def refresh_list(self, index=0):
+    def refresh_list(self, index=None):
+        selected = self.settings.presets[index].id if index is not None and self.settings.presets else None
+        self.settings.presets.sort(key=lambda p: (p.display_name(self.ui_language).casefold(), p.family, p.id))
+        index = next((i for i, p in enumerate(self.settings.presets) if p.id == selected), 0)
         self.current = None
         self.presets.blockSignals(True)
         self.presets.clear()
@@ -431,22 +409,7 @@ class Preferences(QDialog):
         preset.target = self.target.currentText()
         preset.inputs = [self.inputs.item(i).text() for i in range(self.inputs.count())
                          if self.inputs.item(i).checkState() == Qt.Checked]
-        values = {}
-        for key, widget in self.fields.items():
-            if isinstance(widget, QSpinBox):
-                value = widget.value()
-            elif isinstance(widget, QCheckBox):
-                value = widget.isChecked()
-            elif isinstance(widget, QComboBox):
-                value = widget.currentText()
-                if key == "rotation":
-                    value = int(value)
-                elif key == "csv_separator" and value == "Tab":
-                    value = "\t"
-            else:
-                value = widget.text()
-            values[key] = value
-        preset.options = replace(preset.options, **values)
+        preset.options = self.editor.selected_options()
 
     def select_preset(self, index):
         self.store_current()
@@ -459,101 +422,21 @@ class Preferences(QDialog):
         self.enabled.setChecked(preset.enabled)
         self.target.blockSignals(True)
         self.target.clear()
-        self.target.addItems(family.outputs)
+        self.target.addItems(sorted(family.outputs))
         self.target.setCurrentText(preset.target)
         self.target.blockSignals(False)
         self.inputs.clear()
-        for extension in family.inputs:
+        for extension in sorted(family.inputs):
             item = QListWidgetItem(extension)
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
             item.setCheckState(Qt.Checked if extension in preset.inputs else Qt.Unchecked)
             self.inputs.addItem(item)
-        for key, value in asdict(preset.options).items():
-            if key not in self.fields:
-                continue
-            widget = self.fields[key]
-            if isinstance(widget, QSpinBox):
-                widget.setValue(value)
-            elif isinstance(widget, QCheckBox):
-                widget.setChecked(value)
-            elif isinstance(widget, QComboBox):
-                widget.setCurrentText("Tab" if value == "\t" else str(value))
-            else:
-                widget.setText(value)
-        self.update_fields()
+        self.editor.load(preset.options, preset.family, preset.target)
 
     def update_fields(self):
-        if self.current is None:
-            return
-        family = self.settings.presets[self.current].family
-        target = self.target.currentText()
-        video = family == "video" and target in {"mp4", "mkv", "mov", "webm"}
-        visible = {"name_template"}
-        if family == "image":
-            visible |= {"scale", "rotation", "first_frame", "timeout"}
-            if target == "svg":
-                visible |= {"svg_color_precision", "svg_speckle", "svg_monochrome", "background"}
-            if target in {"jpg", "webp", "avif"}:
-                visible.add("quality")
-            if target in {"jpg", "pdf", "bmp"}:
-                visible.add("background")
-        else:
-            visible.add("timeout")
-        if video:
-            visible |= {"scale", "rotation", "video_crf", "include_audio", "audio_bitrate"}
-            if target != "webm":
-                visible.add("video_preset")
-        if family in {"audio", "video"} and target in {"m4a", "opus"}:
-            visible.add("audio_bitrate")
-        if family in {"document", "spreadsheet", "presentation"} and target == "pdf":
-            visible |= {"pdf_quality", "pdf_lossless"}
-        if target == "csv":
-            visible.add("csv_separator")
-        if family == "archive":
-            visible |= {"archive_limit_mb", "archive_max_files"}
-            if target != "tar":
-                visible.add("archive_level")
-        for key, widget in self.fields.items():
-            self.form.setRowVisible(widget, key in visible)
-        notes = {"image": tr("L'orientamento EXIF viene applicato; i metadati vengono rimossi. Le animazioni e le immagini multipagina richiedono la scelta esplicita del primo fotogramma."),
-                 "document": tr('Pages → DOC/DOCX/ODT/PDF. Compatibilità e impaginazione dipendono dal file e da LibreOffice.'),
-                 "spreadsheet": tr('Numbers → XLS/XLSX/ODS/PDF. CSV esporta un solo foglio e perde formattazione e formule.'),
-                 "presentation": tr('Keynote → PPT/PPTX/ODP/PDF. Alcune versioni di Keynote non sono importabili da LibreOffice.'),
-                 "audio": tr('MP3 usa qualità VBR 2; OGG qualità 5. WAV/AIFF: PCM 16 bit. FLAC: senza perdita.'),
-                 "video": tr('Si convertono la prima traccia video e la prima audio. Sottotitoli e altre tracce non vengono trasferiti.'),
-                 "archive": tr('Si estraggono i file e si crea un nuovo archivio. ARJ/RAR: solo lettura. Password, link, file speciali e percorsi non sicuri sono rifiutati. Permessi e metadati possono cambiare.')}
-        self.note.setText(notes[family])
-        if family == "image" and target == "svg":
-            self.note.setText(tr("SVG con tracciati vettoriali. Più dettaglio aumenta dimensioni e complessità. Ideale per loghi e illustrazioni; le fotografie vengono approssimate. La trasparenza parziale usa il colore di sfondo."))
-
-    def add_preset(self):
-        self.store_current()
-        name, ok = QInputDialog.getItem(self, tr('Nuovo preset'), tr('Tipo di conversione'), [tr(f.label) for f in FAMILIES], 0, False)
-        if ok:
-            family = next(f for f in FAMILIES if tr(f.label) == name)
-            import uuid
-            self.settings.presets.append(Preset(uuid.uuid4().hex, tr('Nuovo preset'), family.name, family.outputs[0], list(family.inputs)))
-            self.refresh_list(len(self.settings.presets) - 1)
-
-    def duplicate_preset(self):
-        self.store_current()
         if self.current is not None:
-            self.settings.presets.append(clone_preset(self.settings.presets[self.current]))
-            self.refresh_list(len(self.settings.presets) - 1)
-
-    def delete_preset(self):
-        if self.current is not None and len(self.settings.presets) > 1:
-            index = self.current
-            self.settings.presets.pop(index)
-            self.refresh_list(max(0, index - 1))
-
-    def move_preset(self, direction):
-        self.store_current()
-        index = self.current
-        if index is not None and 0 <= index + direction < len(self.settings.presets):
-            presets = self.settings.presets
-            presets[index], presets[index + direction] = presets[index + direction], presets[index]
-            self.refresh_list(index + direction)
+            self.editor.load(self.editor.selected_options(), self.settings.presets[self.current].family,
+                             self.target.currentText())
 
     def browse_path(self, key):
         path = QFileDialog.getExistingDirectory(self, tr('Cartella di destinazione')) if key == "output_dir" else QFileDialog.getOpenFileName(self, tr('Seleziona eseguibile'))[0]
@@ -572,12 +455,12 @@ class Preferences(QDialog):
                 if key != "output_dir" and value and not Path(value).is_file():
                     raise ConversionError(tr('Eseguibile non trovato: {0}', value))
                 setattr(self.settings, key, value)
-            self.settings.autostart = self.autostart.isChecked()
+            self.settings.autostart = False
             self.settings.check_updates_on_start = self.auto_updates.isChecked()
             self.settings.language = self.language_choice.currentData()
             save_settings(self.settings)
             self.settings.apply_engines()
-            if os.name == "nt":
+            if os.name == "nt" and not is_portable():
                 set_autostart(self.settings.autostart)
                 if menu_installed():
                     install_menu(self.settings)
@@ -615,18 +498,19 @@ class Preferences(QDialog):
         if ok:
             preset = presets[labels.index(label)]
             output = Path(self.settings.output_dir) if self.settings.output_dir else None
-            from .gui_svg import prepare_svg_options
-            choices = prepare_svg_options(files, preset.target, preset.options, self)
+            from .gui_conversion import prepare_conversion_options
+            choices = prepare_conversion_options(files, preset.target, preset.options, self.settings, preset.id, self)
+            self.refresh_list(self.current)
             if choices is None or choices is False:
                 return
             dialog = ConversionDialog(files, preset.target, preset.options, output, self, choices)
             dialog.exec()
 
 
-def run_conversion(files, target, options, output_dir) -> int:
+def run_conversion(files, target, options, output_dir, settings=None, preset_id=None) -> int:
     app = application()
-    from .gui_svg import prepare_svg_options
-    choices = prepare_svg_options(files, target, options)
+    from .gui_conversion import prepare_conversion_options
+    choices = prepare_conversion_options(files, target, options, settings or load_settings(), preset_id)
     if choices is None:
         return 0
     if choices is False:
@@ -649,38 +533,18 @@ def main(show_preferences=True) -> int:
         socket = QLocalSocket()
         socket.connectToServer(name)
         if socket.waitForConnected(1000):
-            socket.write(b"preferences" if show_preferences else b"tray")
+            socket.write(b"preferences")
             socket.waitForBytesWritten(1000)
         return 0
     try:
         settings = load_settings()
         settings.apply_engines()
         window = Preferences(settings)
-        tray_available = QSystemTrayIcon.isSystemTrayAvailable()
-        app.setQuitOnLastWindowClosed(not tray_available)
-        tray = QSystemTrayIcon(app_icon(), app)
-        tray.setToolTip("Muta")
-        menu = QMenu()
+        app.setQuitOnLastWindowClosed(True)
         def show():
             window.showNormal()
             window.raise_()
             window.activateWindow()
-        menu.addAction(tr('Preferences'), show)
-        menu.addAction(tr('About'), lambda: about(window))
-        menu.addSeparator()
-        def quit_app():
-            if window.update_workers:
-                QMessageBox.information(window, "Muta", tr('Attendi il completamento del controllo o download in corso.'))
-                return
-            if any(isinstance(widget, ConversionDialog) and widget.worker.isRunning()
-                   for widget in app.topLevelWidgets()):
-                QMessageBox.information(window, "Muta", tr('Attendi la conversione in corso oppure interrompi la coda dalla finestra di avanzamento.'))
-                return
-            app.quit()
-        menu.addAction(tr('Quit'), quit_app)
-        tray.setContextMenu(menu)
-        tray.activated.connect(lambda reason: show() if reason == QSystemTrayIcon.DoubleClick else None)
-        tray.show()
         server = QLocalServer(app)
         QLocalServer.removeServer(name)
         server.listen(name)
@@ -695,12 +559,10 @@ def main(show_preferences=True) -> int:
             if socket.bytesAvailable():
                 read()
         server.newConnection.connect(connected)
-        if show_preferences or not tray_available:
-            show()
+        show()
         if settings.check_updates_on_start:
             QTimer.singleShot(1500, lambda: window.check_updates(True))
         result = app.exec()
-        tray.hide()
         server.close()
         return result
     finally:

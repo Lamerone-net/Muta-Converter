@@ -14,6 +14,6 @@ SVG dimensions are inspected with Qt SVG; raster rendering uses resvg via resvg_
 
 - resvg_py / resvg: https://github.com/baseplate-admin/resvg-py and https://github.com/linebender/resvg
 
-FFmpeg, LibreOffice and 7-Zip are detected from the user's machine; their binaries are not redistributed in the initial installer.
+Windows packages now include private LibreOffice, FFmpeg and 7-Zip executables with their upstream license and build information under `engines`. See `engines/README.md` and `docs/bundled-engines.md`. Source runs and macOS/Linux builds still detect installed external engines.
 
 Inno Setup is a build-time tool and is not bundled in the application directory. Its setup/uninstall runtime is part of the generated Windows installer.

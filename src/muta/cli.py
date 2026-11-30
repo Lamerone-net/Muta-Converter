@@ -16,7 +16,7 @@ from .settings import load_settings, save_settings
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="muta", description=tr('Muta — convertitore di file locale'))
     root.add_argument("--version", action="version", version=f"Muta {__version__}")
-    root.add_argument("--tray", action="store_true", help=tr('Avvia nella systray'))
+    root.add_argument("--tray", action="store_true", help=argparse.SUPPRESS)
     root.add_argument("--preferences", action="store_true", help=tr('Apri Preferences'))
     sub = root.add_subparsers(dest="command")
     conversion = sub.add_parser("convert", help=tr('Converti uno o più file'))
@@ -39,7 +39,7 @@ def parser() -> argparse.ArgumentParser:
     shell = sub.add_parser("shell", help=tr('Gestisci menu Windows'))
     shell.add_argument("action", choices=["install", "remove"])
     startup = sub.add_parser("autostart", help=tr('Avvio automatico su Windows'))
-    startup.add_argument("action", choices=["enable", "disable"])
+    startup.add_argument("action", choices=["disable"])
     sub.add_parser("uninstall-integration", help=tr('Rimuovi menu e avvio automatico'))
     configure = sub.add_parser("configure", help=tr('Imposta la lingua dell’app'))
     configure.add_argument("--language", required=True, choices=[*LANGUAGES, *INSTALLER_LANGUAGES])
@@ -72,7 +72,9 @@ def main(argv=None) -> int:
             return 0
         if args.command is None:
             from .gui import main as gui_main
-            return gui_main(show_preferences=args.preferences or not args.tray)
+            if args.tray and not args.preferences:
+                return 0  # Retired startup command from older installations.
+            return gui_main()
         if args.command == "not-mutable":
             from PySide6.QtWidgets import QApplication, QMessageBox
             app = application()
@@ -102,6 +104,12 @@ def main(argv=None) -> int:
                         raise ConversionError(tr('Il preset non accetta {0}.', source.suffix))
             else:
                 target = args.target
+                from .catalog import family_for, normalize
+                family = family_for(args.files[0].suffix)
+                default = next((p for p in settings.presets if family and
+                                p.id == f'{family.name}_{normalize(target)}'), None)
+                if default:
+                    options = default.options
             if args.quality is not None:
                 options = replace(options, quality=args.quality)
             for argument, field in ((args.width, "svg_width"), (args.height, "svg_height"), (args.dpi, "svg_dpi")):
@@ -112,7 +120,7 @@ def main(argv=None) -> int:
             output_dir = args.output_dir or (Path(settings.output_dir) if settings.output_dir else None)
             if args.notify:
                 from .gui import run_conversion
-                return run_conversion(args.files, target, options, output_dir)
+                return run_conversion(args.files, target, options, output_dir, settings, args.preset)
             failed = False
             for source in args.files:
                 try:

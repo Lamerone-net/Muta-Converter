@@ -8,8 +8,9 @@ from unittest.mock import patch
 
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer
-from muta.gui import Preferences, run_conversion
+from muta.gui import Preferences, ConversionDialog, run_conversion
 from muta.gui_svg import SvgRasterDialog, prepare_svg_options
+from muta.gui_conversion import ConversionOptionsDialog, prepare_conversion_options
 from muta.service import Options
 from muta.settings import Settings, load_settings
 from muta.updates import Release
@@ -67,12 +68,13 @@ class GuiTests(unittest.TestCase):
                 patch('muta.gui.set_autostart'), patch('muta.gui.menu_installed', return_value=False), \
                 patch('muta.gui.QMessageBox.warning', side_effect=lambda *args: (_ for _ in ()).throw(AssertionError(args[-1]))):
             window = Preferences(Settings())
+            identifier = window.settings.presets[0].id
             window.fields['quality'].setValue(77)
             window.name.setText('Web quality')
             window.presets.setCurrentRow(1)
             self.assertEqual(window.settings.presets[0].options.quality, 77)
             self.assertTrue(window.save())
-            self.assertEqual(load_settings().presets[0].name, 'Web quality')
+            self.assertEqual(load_settings().preset(identifier).name, 'Web quality')
             self.assertEqual(window.tabs.count(), 4)
             window.close()
 
@@ -126,20 +128,19 @@ class GuiTests(unittest.TestCase):
                 chosen = conversion.call_args.kwargs['per_file_options'][source]
                 self.assertEqual((chosen.svg_width, chosen.svg_height, chosen.svg_dpi), (600, 300, 300))
             source.write_text('invalid XML')
-            with patch('muta.gui_svg.QMessageBox.warning'), patch('muta.gui.ConversionDialog') as conversion:
+            with patch('muta.gui_conversion.QMessageBox.warning'), patch('muta.gui.ConversionDialog') as conversion:
                 self.assertEqual(run_conversion([source], 'png', Options(), None), 1)
                 conversion.assert_not_called()
 
-    def test_every_preset_displays_and_duplicates(self):
+    def test_every_preset_displays_alphabetically_without_management_buttons(self):
         window = Preferences(Settings())
         for index in range(len(window.settings.presets)):
             window.presets.setCurrentRow(index)
             self.assertEqual(window.target.currentText(), window.settings.presets[index].target)
-        old_count = len(window.settings.presets)
-        window.duplicate_preset()
-        self.assertEqual(len(window.settings.presets), old_count + 1)
-        window.delete_preset()
-        self.assertEqual(len(window.settings.presets), old_count)
+        labels = [window.presets.item(i).text().split('  ·  ')[0].casefold() for i in range(window.presets.count())]
+        self.assertEqual(labels, sorted(labels))
+        from PySide6.QtWidgets import QPushButton
+        self.assertFalse({'+', '−', '↑', '↓', tr('Duplica')} & {b.text() for b in window.findChildren(QPushButton)})
         window.close()
 
     def test_update_download_and_install_require_separate_consent(self):
@@ -156,3 +157,67 @@ class GuiTests(unittest.TestCase):
             launch.assert_not_called()
         self.assertFalse(window.settings.check_updates_on_start)
         window.close()
+
+    def test_conversion_dialog_shows_destination_settings(self):
+        jpg = ConversionOptionsDialog(Path('photo.bmp'), 'jpg', Options())
+        self.assertFalse(jpg.editor.fields['quality'].isHidden())
+        self.assertTrue(jpg.editor.fields['archive_level'].isHidden())
+        archive = ConversionOptionsDialog(Path('backup.zip'), 'tgz', Options())
+        self.assertFalse(archive.editor.fields['archive_level'].isHidden())
+        self.assertTrue(archive.editor.fields['quality'].isHidden())
+        archive.editor.fields['archive_level'].setValue(9)
+        self.assertEqual(archive.selected_options().archive_level, 9)
+
+    def test_main_window_waits_for_conversion_even_before_worker_starts(self):
+        window = Preferences(Settings())
+        window.show()
+        dialog = ConversionDialog([Path('unused.bmp')], 'jpg', Options(), None, window)
+        self.assertFalse(window.close())
+        self.assertFalse(dialog.close())
+        dialog.worker.cancelled.set()
+        self.app.processEvents()
+        self.assertTrue(dialog.worker.wait(5000))
+        self.app.processEvents()
+        self.assertFalse(dialog.busy)
+        self.assertTrue(dialog.close())
+        self.assertTrue(window.close())
+
+    def test_conversion_defaults_require_checked_box_and_acceptance(self):
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as folder, patch.dict(os.environ, {'MUTA_CONFIG_DIR': folder}):
+            settings = Settings()
+            source = Path('photo.bmp')
+            def choose(save):
+                dialog = self.app.activeModalWidget()
+                dialog.editor.fields['quality'].setValue(71)
+                dialog.save_defaults.setChecked(save)
+                dialog.accept()
+            QTimer.singleShot(0, lambda: choose(False))
+            choices = prepare_conversion_options([source], 'jpg', Options(), settings)
+            self.assertEqual(choices[source].quality, 71)
+            self.assertFalse((Path(folder) / 'settings.json').exists())
+            QTimer.singleShot(0, lambda: choose(True))
+            prepare_conversion_options([source], 'jpg', Options(), settings)
+            self.assertEqual(load_settings().preset('image_jpg').options.quality, 71)
+            self.assertEqual(load_settings().preset('image_png').options.quality, 90)
+            def cancel():
+                dialog = self.app.activeModalWidget()
+                dialog.editor.fields['quality'].setValue(20)
+                dialog.save_defaults.setChecked(True)
+                dialog.reject()
+            QTimer.singleShot(0, cancel)
+            self.assertIsNone(prepare_conversion_options([source], 'jpg', Options(), settings))
+            self.assertEqual(load_settings().preset('image_jpg').options.quality, 71)
+
+    def test_cancel_batch_does_not_save_partial_defaults(self):
+        settings = Settings()
+        def first():
+            dialog = self.app.activeModalWidget()
+            dialog.save_defaults.setChecked(True)
+            dialog.editor.fields['quality'].setValue(55)
+            dialog.accept()
+            QTimer.singleShot(0, lambda: self.app.activeModalWidget().reject())
+        with patch('muta.gui_conversion.save_settings') as save:
+            QTimer.singleShot(0, first)
+            self.assertIsNone(prepare_conversion_options([Path('a.bmp'), Path('b.bmp')], 'jpg', Options(), settings))
+            save.assert_not_called()
+        self.assertEqual(settings.preset('image_jpg').options.quality, 90)

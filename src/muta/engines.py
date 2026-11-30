@@ -13,6 +13,7 @@ import tempfile
 from PIL import Image, ImageOps
 
 from .catalog import Family
+from .runtime import bundled_engine, is_portable
 
 try:
     import pillow_heif
@@ -29,6 +30,11 @@ class ConversionError(Exception):
 
 
 def find_engine(name: str) -> str | None:
+    bundled = bundled_engine(name)
+    if bundled:
+        return str(bundled)
+    if is_portable():
+        return None
     variable = {"ffmpeg": "MUTA_FFMPEG", "libreoffice": "MUTA_LIBREOFFICE", "sevenzip": "MUTA_7ZIP"}[name]
     override = os.environ.get(variable)
     if override:
@@ -122,11 +128,9 @@ OFFICE_FILTERS = {
 
 
 def run_process(command: list[str], timeout: int, cwd: Path | None = None) -> str:
-    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    from .processes import run_owned
     try:
-        result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True,
-                                text=True, encoding="utf-8", errors="replace", timeout=timeout,
-                                creationflags=flags, check=False, cwd=cwd)
+        result = run_owned(command, timeout, cwd)
     except subprocess.TimeoutExpired as exc:
         raise ConversionError(tr('Tempo massimo superato ({0} secondi).', timeout)) from exc
     except OSError as exc:
@@ -140,7 +144,7 @@ def run_process(command: list[str], timeout: int, cwd: Path | None = None) -> st
 def convert_office(source: Path, destination: Path, target: str, family: Family,
                    executable: str, settings) -> None:
     # Separate profile also avoids forwarding to an already-open office session.
-    with tempfile.TemporaryDirectory(prefix="muta-office-") as folder:
+    with tempfile.TemporaryDirectory(prefix="muta-office-", dir=destination.parent) as folder:
         root = Path(folder)
         out = root / "output"
         out.mkdir()

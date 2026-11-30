@@ -15,12 +15,15 @@ from .catalog import FAMILIES, format_label
 from .engines import ConversionError
 from .service import Options
 from .i18n import LANGUAGES, normalize_language, set_language, tr
+from .runtime import app_dir, is_portable
 
 _ENGINE_KEYS = {"ffmpeg": "MUTA_FFMPEG", "libreoffice": "MUTA_LIBREOFFICE", "sevenzip": "MUTA_7ZIP"}
 _ORIGINAL_ENGINE_ENV = {key: os.environ.get(key) for key in _ENGINE_KEYS.values()}
 
 
 def config_dir() -> Path:
+    if is_portable():
+        return app_dir() / "data"
     override = os.environ.get("MUTA_CONFIG_DIR")
     if override:
         return Path(override).expanduser()
@@ -82,6 +85,8 @@ class Settings:
         return found
 
     def apply_engines(self) -> None:
+        if is_portable():
+            return  # Portable engines never come from host settings/environment.
         for name, key in _ENGINE_KEYS.items():
             value = getattr(self, name)
             if value:
@@ -126,6 +131,7 @@ def load_settings() -> Settings:
             if not any(p.id == "image_svg" for p in presets):
                 presets.extend(p for p in default_presets() if p.id == "image_svg")
         settings = Settings(presets=presets, **data)
+        settings.autostart = False
         if len({p.id for p in presets}) != len(presets):
             raise ValueError(tr('Identificatori duplicati'))
         return settings

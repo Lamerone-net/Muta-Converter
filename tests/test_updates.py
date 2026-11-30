@@ -98,3 +98,21 @@ class UpdateTests(unittest.TestCase):
             path.write_bytes(payload)
             launch_installer(path, release)
             launch.assert_called_once_with(str(path), 'runas', '/LANG=french')
+
+    def test_portable_update_keeps_mode_and_destination_without_elevation(self):
+        payload = b'installer test bytes'
+        release = parse_release(self.release_data(payload=payload), '0.1.0')
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as folder, \
+                patch('muta.updates.sys.platform', 'win32'), \
+                patch('muta.updates.os.startfile', create=True) as launch, \
+                patch('muta.updates.is_portable', return_value=True), \
+                patch('muta.updates.app_dir', return_value=Path('E:/My USB/Muta')), \
+                patch('muta.updates.load_settings') as settings:
+            settings.return_value.language = 'en'
+            path = Path(folder) / 'setup.exe'
+            path.write_bytes(payload)
+            launch_installer(path, release)
+            self.assertEqual(launch.call_args.args[1], 'open')
+            self.assertIn('/MODE=portable', launch.call_args.args[2])
+            self.assertIn('/CURRENTUSER', launch.call_args.args[2])
+            self.assertIn('My USB', launch.call_args.args[2])

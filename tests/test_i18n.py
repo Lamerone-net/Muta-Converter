@@ -101,12 +101,18 @@ class LocalizationTests(unittest.TestCase):
 
     def test_installer_sets_language_before_registering_menu_and_starting_app(self):
         script = (ROOT / 'installer/windows.iss').read_text(encoding='utf-8')
+        self.assertIn('PrivilegesRequired=admin', script)
+        self.assertNotIn("ShellExec('runas'", script)
+        files = script.split('[Files]')[1].split('[Icons]')[0]
+        self.assertIn('Source: "portable.ini";', files)
+        self.assertIn('Check: IsPortable', files)
+        self.assertNotIn('ssPostInstall', script)
         run = script.split('[Run]')[1].split('[UninstallRun]')[0]
         self.assertLess(run.index('configure --language {language}'), run.index('shell install'))
-        self.assertLess(run.index('configure --language {language}'), run.index('--tray'))
+        self.assertLess(run.index('configure --language {language}'), run.index('--preferences'))
         shell_install = next(line for line in run.splitlines() if 'shell install' in line)
         self.assertNotIn('Tasks:', shell_install)
         self.assertNotIn('Name: "contextmenu";', script)
         for language in ('english', 'french', 'german', 'spanish', 'italian'):
             self.assertIn(f'Name: "{language}";', script)
-            self.assertIn(f'{language}.LaunchTray=', script)
+            self.assertIn(f'{language}.LaunchMuta=', script)

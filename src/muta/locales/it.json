@@ -210,5 +210,13 @@
   "non disponibile": "non disponibile",
   "{0} × {1} pixel": "{0} × {1} pixel",
   "{0} × {1} pixel · stampa: {2:.1f} × {3:.1f} cm": "{0} × {1} pixel · stampa: {2:.1f} × {3:.1f} cm",
-  "{0} → {1}": "{0} → {1}"
+  "{0} → {1}": "{0} → {1}",
+  "La modalità portable non modifica il menu contestuale o l’avvio automatico del computer.": "La modalità portable non modifica il menu contestuale o l’avvio automatico del computer.",
+  "Modalità portable: preferenze nella cartella data. Usa Converti file per scegliere i file. Chiudi Muta prima di rimuovere la chiavetta.": "Modalità portable: preferenze nella cartella data. Usa Converti file per scegliere i file. Chiudi Muta prima di rimuovere la chiavetta.",
+  "Aggiornare la copia portable? Muta verrà chiuso e l’installer userà la stessa cartella.": "Aggiornare la copia portable? Muta verrà chiuso e l’installer userà la stessa cartella.",
+  "Preferenze di conversione": "Preferenze di conversione",
+  "Usa questi parametri come predefiniti": "Usa questi parametri come predefiniti",
+  "I DPI definiscono la dimensione di stampa, non il numero di pixel.": "I DPI definiscono la dimensione di stampa, non il numero di pixel.",
+  "Questo formato non salva i DPI.": "Questo formato non salva i DPI.",
+  "Motori di conversione inclusi in Muta. I file vengono elaborati sul computer e gli originali non vengono sovrascritti.": "Motori di conversione inclusi in Muta. I file vengono elaborati sul computer e gli originali non vengono sovrascritti."
 }

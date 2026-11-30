@@ -1,4 +1,4 @@
-"""Per-conversion SVG raster settings; choices do not modify saved presets."""
+"""Per-conversion SVG raster dimensions and destination format controls."""
 
 from dataclasses import replace
 import math
@@ -6,13 +6,14 @@ from pathlib import Path
 
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFormLayout,
-                              QLabel, QMessageBox, QSpinBox, QVBoxLayout)
+                              QLabel, QMessageBox, QSpinBox, QVBoxLayout, QScrollArea)
 
 from .catalog import normalize
 from .engines import ConversionError, IMAGE_FORMATS
 from .i18n import tr
 from .resources import icon_path
 from .svg import MAX_RENDER_PIXELS, load_renderer, output_dimensions
+from .gui_options import OptionEditor
 
 DPI_FORMATS = {"png", "jpg", "tiff", "bmp", "pdf"}
 
@@ -24,7 +25,7 @@ class SvgRasterDialog(QDialog):
         self.setWindowTitle(tr('SVG → bitmap'))
         self.setWindowIcon(QIcon(str(icon_path())))
         self.setMinimumWidth(450)
-        renderer, self.natural = load_renderer(self.source, options)
+        renderer, self.natural = load_renderer(self.source, replace(options, first_frame=True))
         natural_width, natural_height = self.natural
         if options.rotation in (90, 270):
             natural_width, natural_height = natural_height, natural_width
@@ -66,13 +67,24 @@ class SvgRasterDialog(QDialog):
         self.summary = QLabel()
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
-        note = QLabel(tr('I DPI definiscono la dimensione di stampa, non il numero di pixel. Le scelte valgono solo per questa conversione.'))
+        self.editor = OptionEditor()
+        self.editor.load(options, 'image', self.target)
+        for key in ('rotation', 'scale'):
+            self.editor.form.setRowVisible(self.editor.fields[key], False)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.editor)
+        scroll.setMinimumHeight(180)
+        layout.addWidget(scroll)
+        note = QLabel(tr('I DPI definiscono la dimensione di stampa, non il numero di pixel.'))
         if self.target not in DPI_FORMATS:
-            note.setText(tr('Questo formato non salva i DPI. Le scelte valgono solo per questa conversione.'))
+            note.setText(tr('Questo formato non salva i DPI.'))
         if self.target == 'ico':
             note.setText(tr('ICO usa una tela di 256 × 256 pixel; il disegno mantiene le proporzioni.'))
         note.setWordWrap(True)
         layout.addWidget(note)
+        self.save_defaults = QCheckBox(tr('Usa questi parametri come predefiniti'))
+        layout.addWidget(self.save_defaults)
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.buttons.button(QDialogButtonBox.Ok).setText(tr('Converti'))
         self.buttons.accepted.connect(self.accept)
@@ -107,7 +119,7 @@ class SvgRasterDialog(QDialog):
         if self.target == 'ico':
             width, height = ((256, max(1, round(256 / self.ratio))) if self.ratio >= 1
                              else (max(1, round(256 * self.ratio)), 256))
-        return replace(self.options, svg_width=width, svg_height=height, svg_dpi=self.dpi_choice.value())
+        return replace(self.editor.selected_options(), svg_width=width, svg_height=height, svg_dpi=self.dpi_choice.value())
 
     def refresh_summary(self):
         width, height, dpi = self.width_choice.value(), self.height_choice.value(), self.dpi_choice.value()

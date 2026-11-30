@@ -210,5 +210,13 @@
   "non disponibile": "nicht verfügbar",
   "{0} × {1} pixel": "{0} × {1} Pixel",
   "{0} × {1} pixel · stampa: {2:.1f} × {3:.1f} cm": "{0} × {1} Pixel · Druck: {2:.1f} × {3:.1f} cm",
-  "{0} → {1}": "{0} → {1}"
+  "{0} → {1}": "{0} → {1}",
+  "La modalità portable non modifica il menu contestuale o l’avvio automatico del computer.": "Der portable Modus ändert weder das Kontextmenü noch den Autostart dieses Computers.",
+  "Modalità portable: preferenze nella cartella data. Usa Converti file per scegliere i file. Chiudi Muta prima di rimuovere la chiavetta.": "Portabler Modus: Einstellungen befinden sich im Ordner data. Wählen Sie Dateien über Dateien konvertieren aus. Schließen Sie Muta, bevor Sie den USB-Stick entfernen.",
+  "Aggiornare la copia portable? Muta verrà chiuso e l’installer userà la stessa cartella.": "Portable Kopie aktualisieren? Muta wird geschlossen und das Installationsprogramm verwendet denselben Ordner.",
+  "Preferenze di conversione": "Konvertierungseinstellungen",
+  "Usa questi parametri come predefiniti": "Diese Einstellungen als Standard verwenden",
+  "I DPI definiscono la dimensione di stampa, non il numero di pixel.": "DPI bestimmen die Druckgröße, nicht die Pixelanzahl.",
+  "Questo formato non salva i DPI.": "Dieses Format speichert keine DPI.",
+  "Motori di conversione inclusi in Muta. I file vengono elaborati sul computer e gli originali non vengono sovrascritti.": "Die Konvertierungsmodule sind in Muta enthalten. Dateien werden auf diesem Computer verarbeitet; Originale werden nicht überschrieben."
 }

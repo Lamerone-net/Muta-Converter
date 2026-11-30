@@ -12,6 +12,7 @@ from .catalog import FAMILIES, family_for, normalize
 from .engines import ConversionError, find_engine, image_supported
 from .settings import Settings
 from .resources import icon_path
+from .runtime import is_portable
 
 PREFIX = r"Software\Classes\SystemFileAssociations"
 OWN_KEY = "MutaConverter"
@@ -56,6 +57,8 @@ def menu_entries(settings: Settings) -> dict[str, list[tuple[str, str, str]]]:
 
 
 def _require_windows():
+    if is_portable():
+        raise ConversionError(tr('La modalità portable non modifica il menu contestuale o l’avvio automatico del computer.'))
     if os.name != "nt":
         raise ConversionError(tr("Il menu contestuale automatico è disponibile su Windows. Su macOS/Linux usa per ora l'interfaccia o la CLI."))
     import winreg
@@ -92,7 +95,7 @@ def remove_menu() -> None:
 
 
 def menu_installed() -> bool:
-    if os.name != "nt":
+    if os.name != "nt" or is_portable():
         return False
     reg = _require_windows()
     try:

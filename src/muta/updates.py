@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -15,6 +16,7 @@ from urllib.request import Request, urlopen
 
 from .engines import ConversionError
 from .settings import config_dir, load_settings
+from .runtime import app_dir, is_portable
 
 REPOSITORY = 'Lamerone-net/Muta-Converter'
 API_URL = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
@@ -125,4 +127,9 @@ def launch_installer(path: Path, release: Release) -> None:
     # ShellExecute's runas verb opens the normal Windows UAC consent prompt.
     language = load_settings().language
     installer_language = next(name for name, code in INSTALLER_LANGUAGES.items() if code == language)
-    os.startfile(str(path), 'runas', '/LANG=' + installer_language)
+    if is_portable():
+        arguments = subprocess.list2cmdline(['/LANG=' + installer_language, '/CURRENTUSER',
+                                             '/MODE=portable', '/DIR=' + str(app_dir())])
+        os.startfile(str(path), 'open', arguments)
+    else:
+        os.startfile(str(path), 'runas', '/LANG=' + installer_language)
