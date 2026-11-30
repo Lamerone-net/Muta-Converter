@@ -1,10 +1,21 @@
 """Create separately downloadable, hash-pinned engine archives for Windows setup."""
 import hashlib
 from pathlib import Path
+import shutil
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINES = ('libreoffice', 'ffmpeg', '7zip')
+
+
+def archive_info(name):
+    # Local and CI installers must pin identical archives, regardless of checkout
+    # time, MSI extraction timestamps, host permissions or native line endings.
+    info = zipfile.ZipInfo(name, date_time=(2000, 1, 1, 0, 0, 0))
+    info.create_system = 3
+    info.external_attr = 0o100644 << 16
+    info.compress_type = zipfile.ZIP_DEFLATED
+    return info
 
 
 def build_packages(source, output, version):
@@ -20,11 +31,14 @@ def build_packages(source, output, version):
                     continue
                 if path.is_symlink():
                     raise ValueError(f'Engine symlinks are not supported: {path}')
-                package.write(path, path.relative_to(source).as_posix())
+                info = archive_info(path.relative_to(source).as_posix())
+                with path.open('rb') as original, package.open(info, 'w', force_zip64=True) as entry:
+                    shutil.copyfileobj(original, entry)
                 size += path.stat().st_size
             notice = source / 'README.md'
-            package.write(notice, f'{engine}/Muta-engine-notices.md')
-            size += notice.stat().st_size
+            data = notice.read_text(encoding='utf-8').encode('utf-8')
+            package.writestr(archive_info(f'{engine}/Muta-engine-notices.md'), data)
+            size += len(data)
         with archive.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         definitions += [f'#define Engine{index}File "{name}"', f'#define Engine{index}Hash "{digest}"',

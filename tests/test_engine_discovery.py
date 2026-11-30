@@ -96,6 +96,13 @@ class EngineDiscoveryTests(unittest.TestCase):
             with zipfile.ZipFile(archive) as package:
                 self.assertFalse(any('.~lock.' in name for name in package.namelist()))
                 self.assertTrue(any(name.endswith('notices.md') for name in package.namelist()))
+        hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (self.root / 'packages').glob('*.zip')}
+        for path in source.rglob('*'):
+            if path.is_file():
+                os.utime(path, (1700000000, 1700000000))
+        with patch.object(module, 'ROOT', self.root):
+            module.build_packages(source, self.root / 'rebuilt', '1.2.3')
+        self.assertEqual(hashes, {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (self.root / 'rebuilt').glob('*.zip')})
 
     @unittest.skipUnless(OPENOFFICE.is_file() and os.environ.get('MUTA_TEST_OPENOFFICE') == '1', 'Opt-in local OpenOffice integration test')
     def test_real_openoffice_ods_to_xls_pdf_and_markdown_to_doc(self):
