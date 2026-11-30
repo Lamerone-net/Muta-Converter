@@ -86,6 +86,8 @@ class EngineDiscoveryTests(unittest.TestCase):
             (source / engine).mkdir(parents=True)
             (source / engine / 'runtime.bin').write_bytes(b'runtime')
             (source / engine / '.~lock.document#').write_bytes(b'lock')
+            (source / engine / '__pycache__').mkdir()
+            (source / engine / '__pycache__/generated.pyc').write_bytes(b'local cache')
         (source / 'README.md').write_text('License notices')
         (self.root / 'build').mkdir()
         with patch.object(module, 'ROOT', self.root):
@@ -95,7 +97,12 @@ class EngineDiscoveryTests(unittest.TestCase):
             self.assertIn(hashlib.sha256(archive.read_bytes()).hexdigest(), include.read_text())
             with zipfile.ZipFile(archive) as package:
                 self.assertFalse(any('.~lock.' in name for name in package.namelist()))
+                self.assertFalse(any('__pycache__' in name for name in package.namelist()))
                 self.assertTrue(any(name.endswith('notices.md') for name in package.namelist()))
+                for info in package.infolist():
+                    if info.filename.endswith('runtime.bin'):
+                        self.assertEqual((info.create_version, info.extract_version), (45, 45))
+                        self.assertEqual(archive.read_bytes()[info.header_offset + 18:info.header_offset + 26], b'\xff' * 8)
         hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (self.root / 'packages').glob('*.zip')}
         for path in source.rglob('*'):
             if path.is_file():

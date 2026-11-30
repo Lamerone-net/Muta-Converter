@@ -22,7 +22,7 @@ def main():
     subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', str(ROOT / 'Muta.spec')], cwd=ROOT, check=True)
     if engines:
         shutil.copytree(engines, ROOT / 'dist/Muta/engines', dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns('.~lock.*'))
+                        ignore=shutil.ignore_patterns('.~lock.*', '__pycache__'))
     if args.installer:
         if sys.platform != 'win32':
             parser.error('L’installer Inno Setup si costruisce su Windows.')
