@@ -2,7 +2,26 @@
 
 Muta is a cross-platform file converter by WoollySheep, built in Python for converting files directly from the right-click menu. It supports images, documents, audio, video and Apple iWork files, with a graphical installer, portable Windows mode and per-conversion settings.
 
-Early working version: **0.2.0**. Windows is the first integration target. The conversion core and Qt interface also run on macOS and Linux; their native file-manager integrations are not implemented yet.
+Early working version: **0.2.1**. Windows is the first integration target. The conversion core and Qt interface also run on macOS and Linux; their native file-manager integrations are not implemented yet.
+
+## Screenshots
+
+Actual application widgets in English, captured with demonstration data.
+
+![Muta preferences and Markdown conversion presets](docs/screenshots/preferences.png)
+
+| JPG conversion settings | Archive conversion settings |
+| --- | --- |
+| ![JPG settings and save-defaults checkbox](docs/screenshots/jpg-options.png) | ![Archive compression settings](docs/screenshots/archive-options.png) |
+
+<details>
+<summary>SVG dimensions and print resolution</summary>
+
+![SVG raster conversion settings](docs/screenshots/svg-options.png)
+
+</details>
+
+Images live in [`docs/screenshots`](docs/screenshots/README.md); `scripts/screenshots.py` regenerates them from the real Qt interface.
 
 ## Application
 
@@ -58,6 +77,7 @@ Windows machines; separate binaries are required for macOS/Linux.
 | --- | --- | --- | --- |
 | Images | JPEG, PNG, WebP, AVIF, GIF, TIFF, BMP, ICO, PSD, DDS, TGA, HEIC/HEIF, SVG | JPG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO, PDF, SVG | Pillow, resvg, VTracer; optional pillow-heif |
 | Documents | DOC, DOCX, ODT, RTF, TXT, **Pages** | DOC, DOCX, ODT, RTF, TXT, PDF, EPUB | LibreOffice |
+| Markdown | MD, MARKDOWN | HTML, DOC, DOCX, ODT, RTF, TXT, PDF, EPUB | Built-in Markdown renderer; LibreOffice for office exports |
 | Spreadsheets | XLS, XLSX, XLSM, XLSB, ODS, CSV, TSV, **Numbers** | XLS, XLSX, ODS, CSV, PDF | LibreOffice |
 | Presentations | PPT, PPTX, PPS, PPSX, ODP, **Keynote** | PPT, PPTX, ODP, PDF | LibreOffice |
 | Audio | MP3, WAV, FLAC, AAC, M4A, OGG, Opus, AIFF, WMA | MP3, WAV, FLAC, M4A, OGG, Opus, AIFF | FFmpeg |
@@ -65,6 +85,8 @@ Windows machines; separate binaries are required for macOS/Linux.
 | Archives | ZIP, 7Z, TAR, TGZ, GZ, TBZ2, BZ2, TXZ, XZ, ARJ, RAR, CAB, LZH | ZIP, 7Z, TAR, TGZ, TBZ2, TXZ | 7-Zip |
 
 The complete catalogue is in `src/muta/catalog.py`. A listed extension is a supported routing option, not a guarantee that every variant or codec is readable.
+
+**Markdown:** `.md` and `.markdown` files render headings, emphasis, lists, links, tables, strikethrough, blockquotes and code blocks. HTML conversion works without an office suite; the full Windows package includes LibreOffice for the other outputs. Files must use UTF-8 (BOM accepted), up to 8 MiB. Static raster images inside the document folder or its subfolders are embedded, with a 32 MiB total encoded-image limit and 40 million pixels per image. Remote images retain their alternative text without downloads. Embedded HTML is displayed as text; formulas and diagrams are not executed. Office exports retain document structure, but their layout can differ from HTML. Upgrades add Markdown presets while preserving existing preferences.
 
 **SVG conversion dialog:** Starting an SVG-to-bitmap conversion from Explorer or Preferences opens a dialog for that file. Set final width and height in pixels, lock/unlock the aspect ratio, and choose print resolution in DPI. Changes affect only that conversion unless **Use these settings as defaults** is checked. DPI controls physical print size without changing pixel count; it is stored in PNG, JPG, TIFF, BMP and PDF. Other output formats show DPI as unavailable; ICO keeps its 256 × 256 canvas. Cancelling stops the batch before any conversion starts. The CLI stays non-interactive: `muta convert --to png --width 1200 --dpi 300 logo.svg` (height is inferred if omitted).
 
@@ -88,6 +110,7 @@ Muta/
 ├── installer/windows.iss    Graphical Windows setup
 ├── assets/branding/         Original logo and editable Fireworks source
 ├── docs/references/         Original right-click and preferences references
+├── docs/screenshots/        Actual application screenshots for this README
 ├── .github/workflows/       Windows, macOS and Linux builds
 ├── build/                   Temporary build tools, previews, intermediates (ignored)
 ├── dist/                    App bundles and installers (ignored)

@@ -20,6 +20,8 @@ FAMILIES = (
     Family("document", "Documenti", "libreoffice",
            tuple("doc docx odt ott rtf txt pages fodt wpd".split()),
            tuple("doc docx odt rtf txt pdf epub".split())),
+    Family("markdown", "Markdown", "libreoffice", ("md", "markdown"),
+           tuple("html doc docx odt rtf txt pdf epub".split())),
     Family("spreadsheet", "Fogli di calcolo", "libreoffice",
            tuple("xls xlsx xlsm xlsb ods ots csv tsv numbers fods".split()),
            tuple("xls xlsx ods csv pdf".split())),
@@ -41,6 +43,7 @@ ALIASES = {"jpeg": "jpg", "tif": "tiff"}
 APPLE_INPUTS = {"pages", "numbers", "key"}
 
 FORMAT_NAMES = {
+    "html": "HyperText Markup Language",
     "svg": "Scalable Vector Graphics",
     "jpg": "JPEG", "png": "Portable Network Graphics", "webp": "WebP",
     "avif": "AV1 Image File Format", "gif": "Graphics Interchange Format",

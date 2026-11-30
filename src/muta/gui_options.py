@@ -86,7 +86,7 @@ class OptionEditor(QWidget):
                 visible.add("video_preset")
         if family in {"audio", "video"} and target in {"m4a", "opus"}:
             visible.add("audio_bitrate")
-        if family in {"document", "spreadsheet", "presentation"} and target == "pdf":
+        if family in {"document", "markdown", "spreadsheet", "presentation"} and target == "pdf":
             visible |= {"pdf_quality", "pdf_lossless"}
         if target == "csv":
             visible.add("csv_separator")
@@ -94,9 +94,12 @@ class OptionEditor(QWidget):
             visible |= {"archive_limit_mb", "archive_max_files"}
             if target != "tar":
                 visible.add("archive_level")
+        if family == "markdown" and target == "html":
+            visible.discard("timeout")
         for key, widget in self.fields.items():
             self.form.setRowVisible(widget, key in visible)
         notes = {"image": tr("L'orientamento EXIF viene applicato; i metadati vengono rimossi. Le animazioni e le immagini multipagina richiedono la scelta esplicita del primo fotogramma."),
+                 "markdown": tr('Markdown: titoli, elenchi, tabelle e codice. Le immagini locali vengono incorporate; quelle remote restano come testo alternativo. HTML incorporato, formule e diagrammi non vengono eseguiti.'),
                  "document": tr('Pages → DOC/DOCX/ODT/PDF. Compatibilità e impaginazione dipendono dal file e da LibreOffice.'),
                  "spreadsheet": tr('Numbers → XLS/XLSX/ODS/PDF. CSV esporta un solo foglio e perde formattazione e formule.'),
                  "presentation": tr('Keynote → PPT/PPTX/ODP/PDF. Alcune versioni di Keynote non sono importabili da LibreOffice.'),

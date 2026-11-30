@@ -218,5 +218,12 @@
   "Usa questi parametri come predefiniti": "Utiliser ces paramètres par défaut",
   "I DPI definiscono la dimensione di stampa, non il numero di pixel.": "Les DPI définissent la taille d’impression, pas le nombre de pixels.",
   "Questo formato non salva i DPI.": "Ce format ne conserve pas les DPI.",
-  "Motori di conversione inclusi in Muta. I file vengono elaborati sul computer e gli originali non vengono sovrascritti.": "Les moteurs de conversion sont inclus dans Muta. Les fichiers sont traités sur cet ordinateur et les originaux ne sont pas écrasés."
+  "Motori di conversione inclusi in Muta. I file vengono elaborati sul computer e gli originali non vengono sovrascritti.": "Les moteurs de conversion sont inclus dans Muta. Les fichiers sont traités sur cet ordinateur et les originaux ne sont pas écrasés.",
+  "Markdown": "Markdown",
+  "HyperText Markup Language": "HyperText Markup Language",
+  "Markdown: titoli, elenchi, tabelle e codice. Le immagini locali vengono incorporate; quelle remote restano come testo alternativo. HTML incorporato, formule e diagrammi non vengono eseguiti.": "Markdown : titres, listes, tableaux et code. Les images locales sont intégrées ; les images distantes conservent leur texte alternatif. Le HTML intégré, les formules et les diagrammes ne sont pas exécutés.",
+  "Markdown troppo grande: massimo 8 MiB.": "Fichier Markdown trop volumineux : 8 Mio maximum.",
+  "Salva il file Markdown in UTF-8 prima di convertirlo.": "Enregistrez le fichier Markdown en UTF-8 avant de le convertir.",
+  "Le immagini Markdown devono trovarsi nella cartella del documento o nelle sue sottocartelle.": "Les images Markdown doivent se trouver dans le dossier du document ou ses sous-dossiers.",
+  "Immagine Markdown non leggibile o non supportata: {0}": "Image Markdown illisible ou non prise en charge : {0}"
 }

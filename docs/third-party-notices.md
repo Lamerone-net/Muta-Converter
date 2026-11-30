@@ -9,6 +9,10 @@ Muta uses Python, Pillow, Qt for Python (PySide6-Essentials and Shiboken6), and 
 - PyInstaller bootloader: https://pyinstaller.org/en/stable/license.html
 - defusedxml (SVG XML parsing): https://github.com/tiran/defusedxml/blob/main/LICENSE
 - VTracer (SVG vector tracing, MIT): https://github.com/visioncortex/vtracer
+- markdown-it-py (Markdown parsing, MIT): https://github.com/executablebooks/markdown-it-py
+- mdurl (Markdown URL parsing, MIT): https://github.com/executablebooks/mdurl
+
+Markdown conversion includes markdown-it-py and mdurl with their distribution metadata and license files.
 
 SVG dimensions are inspected with Qt SVG; raster rendering uses resvg via resvg_py, including support for nested SVG viewports. VTracer, defusedxml and resvg_py are bundled with their distribution metadata and license files.
 

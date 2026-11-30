@@ -4,6 +4,15 @@ All notable changes are recorded here. Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-30
+
+### Added
+
+- Convert `.md` and `.markdown` into styled HTML, DOC, DOCX, ODT, RTF, TXT, PDF and EPUB. HTML works independently; Windows includes the office engine for all other outputs.
+- Preserve Markdown headings, lists, tables, emphasis, code and local static images. Remote images use alternative text without network access; embedded HTML remains text.
+- Automatically add Markdown presets to existing settings, with translated conversion options in all five languages.
+- Show real application screenshots in the GitHub README, with a reproducible Qt capture script and a dedicated `docs/screenshots` folder.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

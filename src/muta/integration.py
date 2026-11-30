@@ -38,7 +38,8 @@ def menu_entries(settings: Settings) -> dict[str, list[tuple[str, str, str]]]:
     entries = {}
     base = launch_command()
     for family in FAMILIES:
-        if family.engine != "pillow" and not find_engine(family.engine):
+        engine = find_engine(family.engine) if family.engine != "pillow" else None
+        if family.engine != "pillow" and not engine and family.name != "markdown":
             continue
         for extension in family.inputs:
             items = []
@@ -47,6 +48,8 @@ def menu_entries(settings: Settings) -> dict[str, list[tuple[str, str, str]]]:
                         or normalize(extension) == preset.target):
                     continue
                 if family.engine == "pillow" and not image_supported(extension, preset.target):
+                    continue
+                if family.name == "markdown" and preset.target != "html" and not engine:
                     continue
                 # Quote %1 explicitly, even though list2cmdline would not need to.
                 command = subprocess.list2cmdline([*base, "convert", "--preset", preset.id, "--notify", "--"])

@@ -85,7 +85,9 @@ def targets_for(source: Path, available_only: bool = True) -> list[str]:
         return targets
     if family.engine == "pillow":
         return [t for t in targets if image_supported(source.suffix.lstrip("."), t)]
-    return targets if find_engine(family.engine) else []
+    if find_engine(family.engine):
+        return targets
+    return ["html"] if family.name == "markdown" else []
 
 
 def publish(staged: Path, directory: Path, stem: str, target: str) -> Path:
@@ -124,18 +126,21 @@ def convert(source: Path | str, target: str, output_dir: Path | None = None,
         source_stem = source.stem[:-4]
     stem = output_stem(source_stem, target, options.name_template)
     executable = None
-    if family.engine != "pillow":
+    if family.engine != "pillow" and not (family.name == "markdown" and target == "html"):
         executable = find_engine(family.engine)
         if not executable:
             raise ConversionError(tr('Motore mancante: {0}. Installalo e riavvia Muta.', family.engine))
-    elif not image_supported(source.suffix.lstrip("."), target):
+    elif family.engine == "pillow" and not image_supported(source.suffix.lstrip("."), target):
         raise ConversionError(tr("Codec immagine non disponibile. Per HEIC/HEIF installa l'extra heif."))
     directory = Path(output_dir).expanduser().resolve() if output_dir else source.parent
     try:
         directory.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".muta-", dir=directory) as work:
             staged = Path(work) / f"converted.{target}"
-            if family.engine == "pillow":
+            if family.name == "markdown":
+                from .markdown import convert_markdown
+                convert_markdown(source, staged, target, executable, options)
+            elif family.engine == "pillow":
                 convert_image(source, staged, target, options)
             elif family.engine == "libreoffice":
                 convert_office(source, staged, target, family, executable, options)
